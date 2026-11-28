@@ -21,7 +21,7 @@ class AuthError(HabiTerreError):
 
 
 class OrderConflict(HabiTerreError):
-    """409: the order is already being processed and can no longer be changed."""
+    """409: the order is processing or finished, so it can no longer be updated or deleted."""
 
 
 class QuotaExceeded(HabiTerreError):

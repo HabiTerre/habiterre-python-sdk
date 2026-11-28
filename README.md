@@ -88,7 +88,7 @@ with Client() as client:  # reads HABITERRE_CLIENT_ID / HABITERRE_CLIENT_SECRET
 |-----------|-------------|
 | `ValidationFailed` | 400: the message names the invalid field and the accepted values or range |
 | `AuthError` | 401 / 403 |
-| `OrderConflict` | 409: the order is already processing |
+| `OrderConflict` | 409: the order is processing or finished, so it can't be updated or deleted |
 | `QuotaExceeded` | 429 |
 | `HabiTerreError` | Any other non-2xx (base class of all of the above) |
 

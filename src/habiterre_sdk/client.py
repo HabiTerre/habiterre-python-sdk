@@ -142,7 +142,7 @@ class Client:
         return _read_submitted_order(self._send("POST", **_order_request(order, dry_run=False)))
 
     def update_order(self, order_id: str, order: Order) -> SubmittedOrder:
-        """Replace an order that is still ORDER_SUBMITTED. Raises OrderConflict once processing has started."""
+        """Replace an order that is still ORDER_SUBMITTED. Raises OrderConflict once it is processing or finished."""
         request = _order_request(order, dry_run=False, url=f"/orders/{order_id}")
         return _read_submitted_order(self._send("PUT", **request))
 
@@ -150,7 +150,7 @@ class Client:
         return _read_json(self._send("GET", url=f"/orders/{order_id}"))
 
     def delete_order(self, order_id: str) -> None:
-        """Delete an order. Only possible while its status is ORDER_SUBMITTED."""
+        """Delete an order and return its quota. Raises OrderConflict once it is processing or finished."""
         raise_for_response(self._send("DELETE", url=f"/orders/{order_id}"))
 
     def wait_for_order(
@@ -223,7 +223,7 @@ class AsyncClient:
         return _read_submitted_order(await self._send("POST", **_order_request(order, dry_run=False)))
 
     async def update_order(self, order_id: str, order: Order) -> SubmittedOrder:
-        """Replace an order that is still ORDER_SUBMITTED. Raises OrderConflict once processing has started."""
+        """Replace an order that is still ORDER_SUBMITTED. Raises OrderConflict once it is processing or finished."""
         request = _order_request(order, dry_run=False, url=f"/orders/{order_id}")
         return _read_submitted_order(await self._send("PUT", **request))
 
@@ -231,7 +231,7 @@ class AsyncClient:
         return _read_json(await self._send("GET", url=f"/orders/{order_id}"))
 
     async def delete_order(self, order_id: str) -> None:
-        """Delete an order. Only possible while its status is ORDER_SUBMITTED."""
+        """Delete an order and return its quota. Raises OrderConflict once it is processing or finished."""
         raise_for_response(await self._send("DELETE", url=f"/orders/{order_id}"))
 
     async def wait_for_order(
