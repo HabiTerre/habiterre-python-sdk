@@ -150,3 +150,26 @@ def test_get_field_boundary_sends_project_header_and_coordinates(credentials: Cr
 
 def test_credentials_repr_hides_secret(credentials: Credentials) -> None:
     assert credentials.client_secret not in repr(credentials)
+
+
+def test_client_rejects_non_https_base_url(credentials: Credentials) -> None:
+    with pytest.raises(ValueError, match="https"):
+        Client(credentials, base_url="http://api.habiterre.com")
+
+
+def test_async_client_rejects_non_https_http_client(credentials: Credentials) -> None:
+    with pytest.raises(ValueError, match="https"):
+        AsyncClient(credentials, http_client=httpx.AsyncClient(base_url="http://localhost:8000"))
+
+
+def test_client_allows_http_when_explicitly_enabled(credentials: Credentials) -> None:
+    Client(credentials, base_url="http://localhost:8000", allow_insecure_http=True).close()
+
+
+@respx.mock
+def test_access_token_is_not_shown_in_repr(credentials: Credentials, inventory_order: InventoryOrder) -> None:
+    respx.post(f"{BASE_URL}/oauth2/token").respond(json=TOKEN_RESPONSE)
+    respx.post(f"{BASE_URL}/orders").respond(json=DRY_RUN_RESPONSE)
+    input_client = _client(credentials)
+    input_client.validate_order(inventory_order)
+    assert TOKEN_RESPONSE["access_token"] not in repr(input_client._token)  # pyright: ignore[reportPrivateUsage]

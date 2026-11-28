@@ -24,6 +24,8 @@ export HABITERRE_CLIENT_ID=...
 export HABITERRE_CLIENT_SECRET=...
 ```
 
+Your credentials and access token are sent to `base_url` (default `https://api.habiterre.com`). Only point it at a host you trust; the client refuses non-HTTPS URLs. Avoid HTTP debug logging or httpx event hooks that log request bodies, since the token request contains your client secret.
+
 ```python
 from habiterre_sdk import Client, ValidationFailed
 from habiterre_sdk.models import (
