@@ -45,8 +45,9 @@ def _reproject(geometry: BaseGeometry, source_crs: str) -> BaseGeometry:
     transformer = Transformer.from_crs(source_crs, API_CRS, always_xy=True)
 
     def project(coordinates: NDArray[np.float64]) -> NDArray[np.float64]:
-        longitudes, latitudes = transformer.transform(coordinates[:, 0], coordinates[:, 1])
-        return np.column_stack([longitudes, latitudes])
+        projected = np.empty_like(coordinates)
+        projected[:, 0], projected[:, 1] = transformer.transform(coordinates[:, 0], coordinates[:, 1])
+        return projected
 
     return transform(geometry, project)
 
