@@ -1,0 +1,110 @@
+{
+  "type": "FeatureCollection",
+  "crs": {
+    "type": "name",
+    "properties": {
+      "name": "urn:ogc:def:crs:EPSG::32616"
+    }
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "FIELD": "north_farm"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              309089.4,
+              4482471.6
+            ],
+            [
+              309489.4,
+              4482471.6
+            ],
+            [
+              309489.4,
+              4482871.6
+            ],
+            [
+              309089.4,
+              4482871.6
+            ],
+            [
+              309089.4,
+              4482471.6
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "FIELD": "south_40"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              309063.9,
+              4481472.5
+            ],
+            [
+              309463.9,
+              4481472.5
+            ],
+            [
+              309463.9,
+              4481872.5
+            ],
+            [
+              309063.9,
+              4481872.5
+            ],
+            [
+              309063.9,
+              4481472.5
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "FIELD": "creek_bottom"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              310092.6,
+              4481890.7
+            ],
+            [
+              310492.6,
+              4481890.7
+            ],
+            [
+              310492.6,
+              4482290.7
+            ],
+            [
+              310092.6,
+              4482290.7
+            ],
+            [
+              310092.6,
+              4481890.7
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

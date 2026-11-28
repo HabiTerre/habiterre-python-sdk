@@ -1,0 +1,2931 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "version": "1.0.0",
+    "title": "HabiTerre API",
+    "description": "# Introduction\nThe HabiTerre API enables access to full net-GHG calculation including both baseline & historical calculations​ and scenario forecasting.\n\nNew here? Start with [Get started](#tag/Get-started). Using an AI coding assistant? Point it at [/llms.txt](/llms.txt) and see [Using AI tools](#tag/Using-AI-tools).\n\n# Authentication\nHabiTerre API uses OAuth2 access tokens for authentication, which are required to access all the resource endpoints.  Users can get access to data while protecting their account credentials.  OAuth2 is also a safer and more secure way to provide users access to their data.\n<!-- ReDoc-Inject: <security-definitions> -->\n",
+    "x-logo": {
+      "url": "habiterre-logo.png",
+      "altText": "HabiTerre"
+    }
+  },
+  "servers": [
+    {
+      "description": "HabiTerre API server",
+      "url": "https://api.habiterre.com"
+    }
+  ],
+  "security": [
+    {
+      "OAuth2": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Get started",
+      "x-traitTag": true,
+      "description": "Everything you need to send your first order. Base URL: `https://api.habiterre.com`.\n\n## How it works\n\n1. **Build** an order: your project ID plus a list of fields, each with a boundary and its crop, tillage, fertilizer and (optionally) manure history.\n2. **Validate** it with a dry run: `POST /orders?dry_run=true`. Nothing is created and no quota is used.\n3. **Submit** it: `POST /orders`. You get back an `order_id`.\n4. **Wait** until `GET /orders/{id}` reports `status: ORDER_FINISHED`.\n5. **Fetch reports**: `GET /reports/ecosys/{order_id}` and `GET /reports/comet-planner/{order_id}`.\n\nYour HabiTerre contact gives you a `client_id`, a `client_secret` and a `project_id`. The project decides whether you send **Inventory** orders (one project year) or **Intervention** orders (a practice change year plus three prior years). See [Intervention orders](#tag/Intervention-orders).\n\n## Authenticate\n\nRequest a token with the OAuth2 client-credentials grant. Tokens are valid for 60 minutes.\n\n```bash\ncurl -X POST https://api.habiterre.com/oauth2/token \\\n  -d grant_type=client_credentials \\\n  -d client_id=\"$HABITERRE_CLIENT_ID\" \\\n  -d client_secret=\"$HABITERRE_CLIENT_SECRET\"\n```\n\nSend the returned `access_token` on every request as `Authorization: Bearer <access_token>`.\n\n<div class=\"callout-warning\">\n\n⚠️ **Watch out:** keep credentials in environment variables or a secrets manager. Never paste them into code, prompts or chat.\n\n</div>\n\n## Use the Python SDK (recommended)\n\nThe [HabiTerre Python SDK](https://github.com/HabiTerre/habiterre-python-sdk) (Python 3.11+) handles tokens, gives you typed models for every field and allowed value, and validates before anything is sent.\n\n```bash\npip install \"habiterre-sdk[geo] @ git+https://github.com/HabiTerre/habiterre-python-sdk@v0.1.0\"\nexport HABITERRE_CLIENT_ID=...\nexport HABITERRE_CLIENT_SECRET=...\n```\n\n```python\nfrom habiterre_sdk import Client\n\nwith Client() as client:  # reads the two environment variables\n    result = client.validate_order(order)  # dry run\n```\n\n> 💡 **Ask your AI assistant**\n>\n> \"Install habiterre-sdk following the HabiTerre Get started guide, read my credentials from HABITERRE_CLIENT_ID and HABITERRE_CLIENT_SECRET, and run a dry run with one sample field to confirm the setup works.\"\n\nNot using Python? Every endpoint below has curl, JavaScript and Python samples, and the full spec is at [/openapi.json](/openapi.json).\n"
+    },
+    {
+      "name": "Build an order",
+      "x-traitTag": true,
+      "description": "How to turn your own farm records (spreadsheets, CSV exports, farm management system data) into an order.\n\n## Order shape\n\n```text\norder\n├── project_id            required, from HabiTerre\n├── name                  optional label\n├── crs                   optional, default \"EPSG:4326\"\n└── fields[]              up to 1000 per order\n    ├── user_fid          your own field ID; used to look up reports later\n    ├── geometry          WKT polygon, see Field geometry\n    ├── crop[]            required: year, type, season, termination_method\n    ├── tillage[]         required: date, type\n    ├── fertilizer[]      required: date, method, inhibitor, types[{type, rate}]\n    ├── manure[]          optional: date, form, animal_species, rate\n    └── soil_samples[]    optional: date, depth, geometry, soc, bulk_density\n```\n\nEach list holds one entry per event (one crop per year, one entry per tillage pass, one per fertilizer application). Send an empty list when a field had no tillage or fertilizer that year.\n\n## Map your columns\n\n| Your data usually has | Order field | Notes |\n|---|---|---|\n| Field name / ID | `user_fid` | Keep it stable; reports are looked up by it |\n| Boundary file or coordinates | `geometry` | See [Field geometry](#tag/Field-geometry) |\n| Crop, variety | `crop[].type` | One of the [accepted crops](crop_types.html). Variety is not sent |\n| Harvest yield | `crop[].yield` | `{unit, value}`; the unit must match the termination method |\n| Planting / harvest date | `crop[].planting_date`, `termination_date` | `YYYY-MM-DD` |\n| Tillage pass | `tillage[]` | `{date, type}` |\n| Product, rate | `fertilizer[].types[]` | `{type, rate: {unit, value}}` |\n| Manure | `manure[]` | `{date, form, animal_species, rate}` |\n\n## Use the exact allowed values\n\nText fields such as crop type, season, tillage type, fertilizer type and units only accept the exact strings listed in the reference (for example `\"Corn\"`, `\"No tillage\"`, `\"UAN-32\"`). Map your own spellings to these values; do not send free text. The SDK exposes every list as an enum, for example `CropType.CORN`.\n\n## Units\n\nThe API accepts US units only:\n\n- Fertilizers **10-34-0 (Starter), Anhydrous Ammonia, ATS, Custom Blend (liquid), KTS, UAN-28, UAN-32**: `gal/ac`.\n- All other fertilizers (Ammonium Nitrate, AMS, Custom Blend (solid), DAP, K Mag, MAP, MESZ 12-40, NPSZ 12-45, Potash, Urea, Potassium Sulfate, ESN (Slow Release), Super U (Slow Release), TSP, Lime): `lbs/ac`.\n- Manure: lagoon liquid and slurry liquid in `gal/ac`; semi-dry or dry in `lbs/ac`.\n\n<div class=\"callout-warning\">\n\n⚠️ **Watch out:** liquid fertilizers (10-34-0, Anhydrous Ammonia, ATS, Custom Blend (liquid), KTS, UAN-28, UAN-32) must be in `gal/ac`, not `lbs/ac`. Convert the amount; relabeling the unit without converting the number gives wrong results.\n\n</div>\n\nMetric data needs converting. The SDK includes `kg_per_ha_to_lbs_per_ac`, `liters_per_ha_to_gal_per_ac` and `tonnes_per_ha_to_tons_per_ac`.\n\nA complete worked example (messy CSV, UTM boundary file, the mapping and the script) is in the SDK repo: [examples/csv-to-order](https://github.com/HabiTerre/habiterre-python-sdk/tree/main/examples/csv-to-order).\n\n## Missing data\n\n<div class=\"callout-warning\">\n\n⚠️ **Watch out:** never fill missing data with placeholder or guessed values; they change the results without any error. Leave optional values out, and ask the grower or your HabiTerre contact for missing required ones.\n\n</div>\n\n> 💡 **Ask your AI assistant**\n>\n> \"Read my CSV, propose a mapping from each column to the habiterre_sdk order models as a table, and list any values that don't match an allowed value. Wait for me to confirm the mapping before writing code.\"\n"
+    },
+    {
+      "name": "Field geometry",
+      "x-traitTag": true,
+      "description": "Every field needs a boundary as [WKT](https://en.wikipedia.org/wiki/Well-known_text_representation_of_geometry) text.\n\n## Rules\n\n- Type: `POLYGON` or `MULTIPOLYGON`. Points and lines are rejected.\n- Coordinates: longitude first, then latitude, for example `-89.2472 40.4675`.\n- Coordinate system: EPSG:4326 (WGS 84) unless you set the order's `crs`.\n- The polygon must be closed (first point equals last point) and must not cross itself.\n- Soil samples use a `POINT`, also longitude first.\n\n<div class=\"callout-warning\">\n\n⚠️ **Watch out:** WKT is longitude first (`-89.2472 40.4675`). Many spreadsheets and maps list latitude first; swapping them puts the field in the wrong place.\n\n</div>\n\n```text\nPOLYGON((-89.2472 40.4675,-89.2519 40.4674,-89.2519 40.4710,-89.2472 40.4710,-89.2472 40.4675))\n```\n\n## Converting boundary files\n\nShapefiles, GeoJSON and KML often use a projected system (UTM, State Plane). The SDK's `to_field_wkt` reprojects to EPSG:4326, repairs self-intersections and returns valid WKT:\n\n```python\nfrom habiterre_sdk.helpers.geometry import to_field_wkt\n\nwkt = to_field_wkt(geojson_feature[\"geometry\"], source_crs=\"EPSG:32616\")\n```\n\nOnly have a point inside the field? `GET /field_boundaries?latitude=...&longitude=...` (with your `project_id` header) returns the boundary HabiTerre has on file.\n\n> 💡 **Ask your AI assistant**\n>\n> \"Load my boundary file, detect its coordinate system, convert each feature with habiterre_sdk's to_field_wkt, and match each boundary to a row in my CSV by field name. List any rows without a boundary instead of skipping them.\"\n"
+    },
+    {
+      "name": "Intervention orders",
+      "x-traitTag": true,
+      "description": "Intervention projects measure the effect of a practice change (for example, moving to no-till or adding a cover crop).\n\n## What is different from Inventory orders\n\n- Each field needs `year_of_practice_change`.\n- Send crop, tillage, fertilizer and manure records for the practice change year **and the three years before it**. A 2025 change needs data for 2022, 2023, 2024 and 2025.\n- Optionally send `cps_code`, the NRCS conservation practice code, for example `\"340\"` (cover crop) or `\"329+340\"`.\n\n```json\n{\n  \"user_fid\": \"field-001\",\n  \"year_of_practice_change\": 2025,\n  \"cps_code\": \"340\",\n  \"geometry\": \"POLYGON((...))\",\n  \"crop\": [\n    {\"year\": 2022, \"type\": \"Soybeans\", \"season\": \"Summer\", \"termination_method\": \"Mechanical harvest; grain\"},\n    {\"year\": 2023, \"type\": \"Corn\", \"season\": \"Summer\", \"termination_method\": \"Mechanical harvest; grain\"},\n    {\"year\": 2024, \"type\": \"Soybeans\", \"season\": \"Summer\", \"termination_method\": \"Mechanical harvest; grain\"},\n    {\"year\": 2025, \"type\": \"Corn\", \"season\": \"Summer\", \"termination_method\": \"Mechanical harvest; grain\"}\n  ],\n  \"tillage\": [],\n  \"fertilizer\": []\n}\n```\n\nThe SDK models are `InterventionOrder` and `InterventionField`.\n\n> 💡 **Ask your AI assistant**\n>\n> \"Build InterventionField records with year_of_practice_change 2025, using my data for 2022 to 2025. List any field that is missing a year instead of filling it in.\"\n"
+    },
+    {
+      "name": "Validate and submit",
+      "x-traitTag": true,
+      "description": "Always check an order with a dry run before submitting it.\n\n## Dry run\n\n`POST /orders?dry_run=true` runs every check a real submission runs, but creates nothing and uses no quota.\n\n```json\n{\"valid\": true, \"field_count\": 120, \"total_acreage\": 9483.17}\n```\n\nCheck that `field_count` and `total_acreage` match what you expect before you submit.\n\n## Reading errors\n\nAn invalid order returns `400` with a `message` keyed by the path to each problem: list positions are numbers, starting at 0.\n\n```json\n{\"message\": \"{'fields': {3: {'crop': {0: {'type': ['Must be one of: Alfalfa, Barley, ...']}}}}}\"}\n```\n\nThis means: the 4th field, its 1st crop, `type` is not an accepted value. Fix only what the message names, then dry-run again.\n\nRange errors give the accepted range, for example `Invalid yield range for Corn with a termination method of Mechanical harvest; grain, must be in range [0, 600] bu/ac`. If your value really is outside the range, check the unit before changing the number.\n\n| Status | Meaning |\n|---|---|\n| 400 | Order is invalid; see `message` |\n| 401 / 403 | Missing or expired token, or no access to this project |\n| 409 | Order is already processing, so it can no longer be updated or deleted |\n| 429 | Quota or rate limit reached |\n\n## Submit\n\n<div class=\"callout-warning\">\n\n⚠️ **Watch out:** a request without `dry_run=true` creates the order and uses your quota. Only send it after the dry run passes.\n\n</div>\n\nWhen the dry run passes, send the same body without `dry_run`. The response is `{\"data\": {...}, \"metadata\": {...}}`; `data` holds the `order_id` and the `field_id` assigned to each of your `user_fid`s. Large datasets: split into orders of at most 1000 fields (`chunk_fields` in the SDK).\n\n```python\nresult = client.validate_order(order)\nsubmitted = client.create_order(order)\n```\n\n> 💡 **Ask your AI assistant**\n>\n> \"Please validate the order JSON with a dry run. If it fails, fix only the fields named in the error and validate again. When it passes, show me the field count and total acreage and wait for my OK before sending the real POST request.\"\n"
+    },
+    {
+      "name": "Fetch reports",
+      "x-traitTag": true,
+      "description": "Reports are available once the order status is `ORDER_FINISHED`.\n\n## Wait for the order\n\nPoll `GET /orders/{id}` (every few minutes is plenty). The status moves from `ORDER_SUBMITTED` to `ORDER_PROCESSING` to `ORDER_FINISHED`. With the SDK:\n\n```python\nclient.wait_for_order(submitted.order_id)\n```\n\n## Get the reports\n\n- `GET /reports/ecosys/{order_id}`: crop history and carbon analysis per field.\n- `GET /reports/comet-planner/{order_id}`: COMET-Planner carbon sequestration and emission reduction estimates for the conservation practice (CPS) year.\n\nAdd `?user_fid=field-001,field-002` to fetch only some fields. Report contents for each project type are described in [Reports](#tag/Reports).\n\n```python\nreport = client.get_ecosys_report(order_id, user_fids=[\"field-001\"])\n```\n\n> 💡 **Ask your AI assistant**\n>\n> \"Wait for my HabiTerre order to reach ORDER_FINISHED, fetch the Ecosys report, and write one CSV row per field with user_fid and the report values.\"\n"
+    },
+    {
+      "name": "Using AI tools",
+      "x-traitTag": true,
+      "description": "These docs are written to be read by AI coding assistants (Cursor, Claude Code, Copilot, ChatGPT) as well as people.\n\n## Give your assistant the docs\n\n- [/llms.txt](/llms.txt): a short index of these docs plus the rules below.\n- [/llms-full.txt](/llms-full.txt): every guide in one plain-text file.\n- [/openapi.json](/openapi.json): the full API spec, including every allowed value.\n- Each guide is also available as markdown under `/guides/`, for example [/guides/build-an-order.md](/guides/build-an-order.md).\n\n## Add these rules to your project\n\nPaste this into `AGENTS.md`, `.cursor/rules`, `CLAUDE.md` or your assistant's instructions:\n\n```markdown\n## HabiTerre API\n- Docs: https://developers.habiterre.com/llms.txt. Use the habiterre-sdk Python package when possible.\n- Read credentials from HABITERRE_CLIENT_ID / HABITERRE_CLIENT_SECRET. Never print or hard-code them.\n- Use only the exact allowed values from the docs/SDK enums. Never invent or guess values; ask me when data is missing.\n- Convert units to the US units the API requires (gal/ac, lbs/ac, bu/ac).\n- Always run a dry run (POST /orders?dry_run=true or client.validate_order) first. Fix only fields named in errors.\n- Ask me before any real POST /orders, PUT or DELETE.\n```\n\nThe example prompts in each guide follow these same rules.\n"
+    },
+    {
+      "name": "Orders",
+      "description": "GHG quantification order with historical information for each field.\n"
+    },
+    {
+      "name": "Reports",
+      "description": "When orders finish processing, reports for the fields will be available for downloading.\n"
+    },
+    {
+      "name": "Field Boundaries",
+      "description": "HabiTerre provides proprietary farm field boundaries that can be searched by providing a GPS coordinate.\n"
+    }
+  ],
+  "paths": {
+    "/orders": {
+      "post": {
+        "summary": "Create a new order",
+        "tags": [
+          "Orders"
+        ],
+        "operationId": "PostOrders",
+        "description": "Order Requirement types\n<style>\n.tab-wrapper {\n    display: flex;\n    flex-direction: column;\n    font-family: sans-serif;\n    margin-top: 1em;\n}\n.tab {\n    display: none;\n}\n.tab-labels {\n    display: flex;\n    gap: 0.5em;\n    border-bottom: 1px solid #ccc;\n}\n.tab-label {\n    padding: 0.5em 1em;\n    background: #f7f7f7;\n    border: 1px solid #ccc;\n    border-bottom: none;\n    cursor: pointer;\n    font-weight: normal;\n}\n#tab1-post:checked ~ .tab-labels label[for=\"tab1-post\"] {\n    background: #e3f2fd;\n    color: #1976d2;\n    font-weight: bold;\n    border-bottom: 1px solid #e3f2fd;\n}\n#tab2-post:checked ~ .tab-labels label[for=\"tab2-post\"] {\n    background: #e8f5e8;\n    color: #388e3c;\n    font-weight: bold;\n    border-bottom: 1px solid #e8f5e8;\n}\n.tab-content {\n    display: none;\n    padding: 1em;\n    border: 1px solid #ccc;\n    background: #fafafa;\n}\n#tab1-post:checked ~ .content #content1-post,\n#tab2-post:checked ~ .content #content2-post {\n    display: block;\n}\n</style>\n\n<div class=\"tab-wrapper\">\n  <input type=\"radio\" name=\"ordertabs-post\" id=\"tab1-post\" class=\"tab\" checked>\n  <input type=\"radio\" name=\"ordertabs-post\" id=\"tab2-post\" class=\"tab\">\n\n  <div class=\"tab-labels\">\n  <label for=\"tab1-post\" class=\"tab-label\">Intervention</label>\n  <label for=\"tab2-post\" class=\"tab-label\">Inventory</label>\n  </div>\n  <div class=\"content\">\n    <div id=\"content1-post\" class=\"tab-content\">\n      <strong>Requirements for Intervention Orders:</strong>\n      <ul>\n        <li>Crop, tillage, fertilizer, and manure data for the year of practice change.</li>\n        <li>Three prior years of historical crop, tillage, fertilizer, and manure data.</li>\n        <li>Fertilizers: <em>10-34-0 (Starter), Anhydrous Ammonia, ATS, Custom Blend (liquid), KTS, UAN-28, UAN-32</em> → must be applied in <strong>gal/ac</strong></li>\n        <li>Fertilizers: <em>Ammonium Nitrate, AMS, Custom Blend (solid), DAP, K Mag, MAP, MESZ 12-40, NPSZ 12-45, Potash, Urea, Potassium Sulfate, ESN (Slow Release), Super U (Slow Release), TSP, Lime</em> → must be applied in <strong>lbs/ac</strong></li>\n        <li>Manure: <em>Lagoon liquid and Slurry liquid</em> → <strong>gal/ac</strong>, <em>Semi-dry or dry</em> → <strong>lbs/ac</strong></li>\n      </ul>\n    </div>\n    <div id=\"content2-post\" class=\"tab-content\">\n      <strong>Requirements for Inventory Orders:</strong>\n      <ul>\n        <li>Crop, tillage, fertilizer, and manure data for the project year.</li>\n        <li>Fertilizers: <em>10-34-0 (Starter), Anhydrous Ammonia, ATS, Custom Blend (liquid), KTS, UAN-28, UAN-32</em> → must be applied in <strong>gal/ac</strong></li>\n        <li>Fertilizers: <em>Ammonium Nitrate, AMS, Custom Blend (solid), DAP, K Mag, MAP, MESZ 12-40, NPSZ 12-45, Potash, Urea, Potassium Sulfate, ESN (Slow Release), Super U (Slow Release), TSP, Lime</em> → must be applied in <strong>lbs/ac</strong></li>\n        <li>Manure: <em>Lagoon liquid and Slurry liquid</em> → <strong>gal/ac</strong>, <em>Semi-dry or dry</em> → <strong>lbs/ac</strong></li>\n      </ul>\n    </div>\n  </div>\n</div>\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DryRun"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "title": "Intervention Order",
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/InterventionOrderSubmitted"
+                      }
+                    ]
+                  },
+                  {
+                    "title": "Inventory Order",
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/InventoryOrderSubmitted"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Dry run passed. The order is valid and was not created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DryRunResult"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Order successfully created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderFull"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestOrders"
+          },
+          "401": {
+            "$ref": "#/components/responses/MissingAccessToken"
+          },
+          "403": {
+            "$ref": "#/components/responses/NotPermitted"
+          },
+          "429": {
+            "$ref": "#/components/responses/QuotaLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/orders/{id}": {
+      "get": {
+        "summary": "Get Order by ID",
+        "tags": [
+          "Orders"
+        ],
+        "operationId": "GetOrderById",
+        "description": "Get the details of a submitted order.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrderId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderFull"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/MissingAccessToken"
+          },
+          "403": {
+            "$ref": "#/components/responses/NotPermitted"
+          },
+          "404": {
+            "description": "No such order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error_NoSuchOrder"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error_TooManyRequests"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      },
+      "put": {
+        "summary": "Update an order",
+        "description": "Order Requirement types\n<style>\n.tab-wrapper {\n    display: flex;\n    flex-direction: column;\n    font-family: sans-serif;\n    margin-top: 1em;\n}\n.tab {\n    display: none;\n}\n.tab-labels {\n    display: flex;\n    gap: 0.5em;\n    border-bottom: 1px solid #ccc;\n}\n.tab-label {\n    padding: 0.5em 1em;\n    background: #f7f7f7;\n    border: 1px solid #ccc;\n    border-bottom: none;\n    cursor: pointer;\n    font-weight: normal;\n}\n#tab1-put:checked ~ .tab-labels label[for=\"tab1-put\"] {\n    background: #e3f2fd;\n    color: #1976d2;\n    font-weight: bold;\n    border-bottom: 1px solid #e3f2fd;\n}\n#tab2-put:checked ~ .tab-labels label[for=\"tab2-put\"] {\n    background: #e8f5e8;\n    color: #388e3c;\n    font-weight: bold;\n    border-bottom: 1px solid #e8f5e8;\n}\n.tab-content {\n    display: none;\n    padding: 1em;\n    border: 1px solid #ccc;\n    background: #fafafa;\n}\n#tab1-put:checked ~ .content #content1-put,\n#tab2-put:checked ~ .content #content2-put {\n    display: block;\n}\n</style>\n\n<div class=\"tab-wrapper\">\n  <input type=\"radio\" name=\"ordertabs-put\" id=\"tab1-put\" class=\"tab\" checked>\n  <input type=\"radio\" name=\"ordertabs-put\" id=\"tab2-put\" class=\"tab\">\n\n  <div class=\"tab-labels\">\n    <label for=\"tab1-put\" class=\"tab-label\">Intervention</label>\n    <label for=\"tab2-put\" class=\"tab-label\">Inventory</label>\n  </div>\n  <div class=\"content\">\n    <div id=\"content1-put\" class=\"tab-content\">\n      <strong>Requirements for Intervention Orders:</strong>\n      <ul>\n        <li>Crop, tillage, fertilizer, and manure data for the year of practice change.</li>\n        <li>Three prior years of historical crop, tillage, fertilizer, and manure data.</li>\n        <li>Fertilizers: <em>10-34-0 (Starter), Anhydrous Ammonia, ATS, Custom Blend (liquid), KTS, UAN-28, UAN-32</em> → must be applied in <strong>gal/ac</strong></li>\n        <li>Fertilizers: <em>Ammonium Nitrate, AMS, Custom Blend (solid), DAP, K Mag, MAP, MESZ 12-40, NPSZ 12-45, Potash, Urea, Potassium Sulfate, ESN (Slow Release), Super U (Slow Release), TSP, Lime</em> → must be applied in <strong>lbs/ac</strong></li>\n        <li>Manure: <em>Lagoon liquid and Slurry liquid</em> → <strong>gal/ac</strong>, <em>Semi-dry or dry</em> → <strong>lbs/ac</strong></li>\n      </ul>\n    </div>\n    <div id=\"content2-put\" class=\"tab-content\">\n      <strong>Requirements for Inventory Orders:</strong>\n      <ul>\n        <li>Crop, tillage, fertilizer, and manure data for the project year.</li>\n        <li>Fertilizers: <em>10-34-0 (Starter), Anhydrous Ammonia, ATS, Custom Blend (liquid), KTS, UAN-28, UAN-32</em> → must be applied in <strong>gal/ac</strong></li>\n        <li>Fertilizers: <em>Ammonium Nitrate, AMS, Custom Blend (solid), DAP, K Mag, MAP, MESZ 12-40, NPSZ 12-45, Potash, Urea, Potassium Sulfate, ESN (Slow Release), Super U (Slow Release), TSP, Lime</em> →  must be applied in <strong>lbs/ac</strong></li>\n        <li>Manure: <em>Lagoon liquid and Slurry liquid</em> → <strong>gal/ac</strong>, <em>Semi-dry or dry</em> → <strong>lbs/ac</strong></li>\n      </ul>\n    </div>\n  </div>\n</div>\n",
+        "tags": [
+          "Orders"
+        ],
+        "operationId": "PutOrder",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrderId"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "title": "Intervention Order",
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/InterventionOrderSubmitted"
+                      }
+                    ]
+                  },
+                  {
+                    "title": "Inventory Order",
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/InventoryOrderSubmitted"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Succeeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderFull"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestOrders"
+          },
+          "401": {
+            "$ref": "#/components/responses/MissingAccessToken"
+          },
+          "403": {
+            "$ref": "#/components/responses/NotPermitted"
+          },
+          "409": {
+            "$ref": "#/components/responses/OrderAlreadyProcessing"
+          },
+          "429": {
+            "$ref": "#/components/responses/QuotaLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete an order",
+        "tags": [
+          "Orders"
+        ],
+        "operationId": "DeleteOrder",
+        "description": "Delete an order. An order can only be deleted when its status is still `ORDER_SUBMITTED`.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrderId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Succeeded"
+          },
+          "401": {
+            "$ref": "#/components/responses/MissingAccessToken"
+          },
+          "403": {
+            "$ref": "#/components/responses/NotPermitted"
+          },
+          "409": {
+            "$ref": "#/components/responses/OrderAlreadyProcessing"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/reports/ecosys/{order_id}": {
+      "get": {
+        "summary": "Get Ecosys report",
+        "tags": [
+          "Reports"
+        ],
+        "operationId": "GetEcosysReport",
+        "description": "Get crop history and carbon analysis for fields by order UUID and/or with user-given field ID(s).\n\nThe response differs based on the project type:\n<style>\n.tab-wrapper {\n    display: flex;\n    flex-direction: column;\n    font-family: sans-serif;\n    margin-top: 1em;\n}\n.tab {\n    display: none;\n}\n.tab-labels {\n    display: flex;\n    gap: 0.5em;\n    border-bottom: 1px solid #ccc;\n}\n.tab-label {\n    padding: 0.5em 1em;\n    background: #f7f7f7;\n    border: 1px solid #ccc;\n    border-bottom: none;\n    cursor: pointer;\n    font-weight: normal;\n}\n#tab1-ecosys:checked ~ .tab-labels label[for=\"tab1-ecosys\"] {\n    background: #e3f2fd;\n    color: #1976d2;\n    font-weight: bold;\n    border-bottom: 1px solid #e3f2fd;\n}\n#tab2-ecosys:checked ~ .tab-labels label[for=\"tab2-ecosys\"] {\n    background: #e8f5e8;\n    color: #388e3c;\n    font-weight: bold;\n    border-bottom: 1px solid #e8f5e8;\n}\n.tab-content {\n    display: none;\n    padding: 1em;\n    border: 1px solid #ccc;\n    background: #fafafa;\n}\n#tab1-ecosys:checked ~ .content #content1-ecosys,\n#tab2-ecosys:checked ~ .content #content2-ecosys {\n    display: block;\n}\n</style>\n\n<div class=\"tab-wrapper\">\n  <input type=\"radio\" name=\"ecosystabs\" id=\"tab1-ecosys\" class=\"tab\" checked>\n  <input type=\"radio\" name=\"ecosystabs\" id=\"tab2-ecosys\" class=\"tab\">\n\n  <div class=\"tab-labels\">\n    <label for=\"tab1-ecosys\" class=\"tab-label\">Intervention</label>\n    <label for=\"tab2-ecosys\" class=\"tab-label\">Inventory</label>\n  </div>\n  <div class=\"content\">\n    <div id=\"content1-ecosys\" class=\"tab-content\">\n      <strong>Intervention Report includes:</strong>\n      <ul>\n        <li><code>practice_data</code> — Historical and practice change year data with source attribution on crop, tillage, and fertilizer.</li>\n        <li><code>emission_breakdown</code> — Per-subfield, per-crop LCA emission breakdown (factual and counterfactual).</li>\n        <li><code>ecosys_data</code> — Ecosys GHG results with factual and counterfactual scenarios.</li>\n        <li><code>metadata</code> — Pipeline version information.</li>\n      </ul>\n    </div>\n    <div id=\"content2-ecosys\" class=\"tab-content\">\n      <strong>Inventory Report includes:</strong>\n      <ul>\n        <li><code>practice_data</code> — Historical and practice change year data with source attribution on crop, tillage, and fertilizer.</li>\n        <li><code>emission_breakdown</code> — Per-subfield, per-crop LCA emission breakdown (factual only).</li>\n        <li><code>metadata</code> — Pipeline version information.</li>\n      </ul>\n    </div>\n  </div>\n</div>\n",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "description": "UUID of the order",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "example": "e454eec4-eb7d-492a-be36-37c1cbd584db"
+          },
+          {
+            "in": "query",
+            "name": "user_fid",
+            "description": "A comma separated list of user-given field IDs belonging to an order",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "example": "5db765cf-70cf-4a03-8079-58c19128642a"
+          }
+        ],
+        "x-codeSamples": [
+          {
+            "lang": "cURL",
+            "source": "curl --location 'https://api.habiterre.com/reports/ecosys/<order_id>?user_fid=<user_fid>' \\\n--header 'Authorization: Bearer <auth_token>'\n"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ecosys"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/MissingAccessToken"
+          },
+          "403": {
+            "$ref": "#/components/responses/NotPermitted"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/reports/comet-planner/{order_id}": {
+      "get": {
+        "summary": "Get Comet-planner report",
+        "tags": [
+          "Reports"
+        ],
+        "operationId": "GetCometPlanner",
+        "description": "Get the carbon sequestration and greenhouse gas emission reduction estimates for an order and fields using order_id and/or user_fids during the cps year.\n",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "description": "UUID of the order",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "user_fid",
+            "description": "A comma separated list of user-given field IDs belonging to an order",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "x-codeSamples": [
+          {
+            "lang": "cURL",
+            "source": "curl --location 'https://api.habiterre.com/reports/comet-planner/<order_id>?user_fid=<user_fid>' \\\n--header 'Authorization: Bearer <auth_token>'\n"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CometPlanner"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/MissingAccessToken"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/field_boundaries": {
+      "get": {
+        "summary": "Get Field Boundaries",
+        "tags": [
+          "Field Boundaries"
+        ],
+        "operationId": "GetFieldBoundaries",
+        "description": "Get the geometry of a field boundary based on latitude and longitude.\n",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "project_id",
+            "description": "Project ID associated with this request",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "latitude",
+            "description": "Latitude",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "longitude",
+            "description": "Longitude",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-codeSamples": [
+          {
+            "lang": "cURL",
+            "source": "curl --location 'https://api.habiterre.com/field_boundaries?latitude=<latitude>&longitude=<longitude>' \\\n--header 'Authorization: Bearer <auth_token>' \\\n--header 'project_id: <project_id>' \\\n"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldBoundary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/MissingAccessToken"
+          },
+          "403": {
+            "$ref": "#/components/responses/NotPermitted"
+          },
+          "404": {
+            "description": "No field boundary at the location",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/QuotaLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "OAuth2": {
+        "description": "In order to obtain an OAuth2 access token, the user can fetch it via the authorization tool in their request client or via code.\nThe `client_id` and `client_secret` needs to be provided in the authorization body \nAfter the token is issued, the user can use it to access any endpoints in the HabiTerre API. \nThe token is valid for 60 minutes from the time it was generated.\n",
+        "type": "oauth2",
+        "flows": {
+          "clientCredentials": {
+            "tokenUrl": "https://api.habiterre.com/oauth2/token",
+            "scopes": {}
+          }
+        }
+      }
+    },
+    "parameters": {
+      "DryRun": {
+        "in": "query",
+        "name": "dry_run",
+        "description": "Set to `true` to validate the order without creating it. The API runs every validation and geometry check,\nthen returns `200` with a summary. Nothing is saved and no quota is used. Any value other than `true` or\n`false` returns `400`, so a typo never creates a real order.\n",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "true",
+            "false"
+          ],
+          "default": "false"
+        }
+      },
+      "OrderId": {
+        "in": "path",
+        "name": "id",
+        "description": "The UUID of the order",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "schemas": {
+      "Geometry": {
+        "type": "string",
+        "description": "WKT representation of the field boundary. The geometry type is either Polygon or MultiPolygon.",
+        "format": "wkt",
+        "example": "POLYGON((-89.24726711599621 40.46755654139153,-89.25193022313758 40.46749158563945,-89.25198919321441 40.47102820419912,\n-89.24885929937489 40.471054844245025,-89.24739184746409 40.471071959939735,-89.24726711599621 40.46755654139153))\n"
+      },
+      "UserFid": {
+        "type": "string",
+        "description": "The custom ID that the client assigns to this field. Note that this ID is intended be used as record keeping purposes by the client (like a tag). HabiTerre will only enforce this ID is unique within the same order, and will still generate a separate UUID for each field.",
+        "example": "123-456-789"
+      },
+      "OrderBase": {
+        "type": "object",
+        "required": [
+          "project_id",
+          "fields"
+        ],
+        "properties": {
+          "project_id": {
+            "description": "The project ID under which this order will be submitted.",
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "description": "Order Name.",
+            "type": "string",
+            "example": "My new order"
+          },
+          "crs": {
+            "description": "The Coordinate Reference System (CRS) for the field boundary geometries in this order.",
+            "type": "string",
+            "format": "crs",
+            "default": "EPSG:4326"
+          },
+          "fields": {
+            "description": "A list of field objects containing geometry and field historical information.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "geometry": {
+                  "$ref": "#/components/schemas/Geometry"
+                },
+                "user_fid": {
+                  "format": "string",
+                  "$ref": "#/components/schemas/UserFid"
+                }
+              }
+            }
+          }
+        }
+      },
+      "CpsCode": {
+        "description": "NRCS Conservation Practice Standard (CPS) code, sent as a string (for example \"340\", or \"329+340\" for the combined practice).",
+        "type": "string",
+        "example": "340",
+        "enum": [
+          "309",
+          "311",
+          "313",
+          "314",
+          "315",
+          "316",
+          "317",
+          "318",
+          "319",
+          "320",
+          "324",
+          "325",
+          "326",
+          "327",
+          "328",
+          "329",
+          "330",
+          "331",
+          "332",
+          "333",
+          "334",
+          "338",
+          "340",
+          "342",
+          "345",
+          "350",
+          "351",
+          "353",
+          "355",
+          "356",
+          "359",
+          "360",
+          "362",
+          "366",
+          "367",
+          "368",
+          "371",
+          "372",
+          "373",
+          "374",
+          "375",
+          "376",
+          "378",
+          "379",
+          "380",
+          "381",
+          "382",
+          "383",
+          "384",
+          "386",
+          "388",
+          "390",
+          "391",
+          "393",
+          "394",
+          "395",
+          "396",
+          "397",
+          "398",
+          "399",
+          "400",
+          "402",
+          "410",
+          "412",
+          "420",
+          "422",
+          "423",
+          "428",
+          "430",
+          "432",
+          "436",
+          "441",
+          "442",
+          "443",
+          "447",
+          "449",
+          "450",
+          "453",
+          "457",
+          "460",
+          "462",
+          "464",
+          "468",
+          "472",
+          "484",
+          "490",
+          "500",
+          "511",
+          "512",
+          "516",
+          "520",
+          "521",
+          "522",
+          "527",
+          "528",
+          "533",
+          "543",
+          "548",
+          "550",
+          "554",
+          "555",
+          "557",
+          "558",
+          "560",
+          "561",
+          "566",
+          "570",
+          "572",
+          "574",
+          "575",
+          "576",
+          "578",
+          "580",
+          "582",
+          "584",
+          "585",
+          "587",
+          "588",
+          "590",
+          "591",
+          "592",
+          "595",
+          "600",
+          "601",
+          "603",
+          "604",
+          "605",
+          "606",
+          "607",
+          "608",
+          "609",
+          "610",
+          "612",
+          "614",
+          "620",
+          "627",
+          "629",
+          "630",
+          "632",
+          "633",
+          "634",
+          "635",
+          "636",
+          "638",
+          "640",
+          "642",
+          "643",
+          "644",
+          "645",
+          "646",
+          "647",
+          "649",
+          "654",
+          "655",
+          "656",
+          "657",
+          "658",
+          "659",
+          "660",
+          "666",
+          "670",
+          "672",
+          "329+340"
+        ]
+      },
+      "Crop": {
+        "type": "array",
+        "items": {
+          "title": "Crop",
+          "type": "object",
+          "required": [
+            "year",
+            "type",
+            "season",
+            "termination_method"
+          ],
+          "properties": {
+            "year": {
+              "description": "The year during which a crop was grown. If the planting year differs from the harvesting year, the planting year should be used.",
+              "type": "integer",
+              "example": 2020
+            },
+            "type": {
+              "title": "CropType",
+              "description": "The crop type grown.",
+              "type": "string",
+              "enum": [
+                "Alfalfa",
+                "Barley",
+                "Canola",
+                "Chick Peas",
+                "Corn",
+                "Cotton",
+                "Dry Beans",
+                "Durum Wheat",
+                "Flaxseed",
+                "Hemp",
+                "Lentils",
+                "Mustard",
+                "Oats",
+                "Pea-Canola",
+                "Pea-Oats",
+                "Peas",
+                "Rice",
+                "Safflower",
+                "Sorghum",
+                "Soybeans",
+                "Spring Wheat",
+                "Sugarbeets",
+                "Sweet Corn",
+                "Winter Wheat",
+                "Fallow/Idle Cropland",
+                "Cover crop - legume",
+                "Cover crop - non-legume",
+                "Other Harvested Crops"
+              ]
+            },
+            "season": {
+              "title": "Season",
+              "description": "The season during which the crop was grown.",
+              "type": "string",
+              "enum": [
+                "Summer",
+                "Winter"
+              ]
+            },
+            "yield": {
+              "title": "Yield",
+              "description": "The crop yield. Optional for Corn (with termination_method as Mechanical harvest; grain) & Soybeans, required for the rest.",
+              "type": "object",
+              "required": [
+                "unit",
+                "value"
+              ],
+              "properties": {
+                "unit": {
+                  "title": "YieldUnit",
+                  "description": "The yield unit.",
+                  "type": "string",
+                  "enum": [
+                    "bu/ac",
+                    "lbs/ac",
+                    "tons/ac",
+                    "% harvest efficiency",
+                    "cwt/ac"
+                  ]
+                },
+                "value": {
+                  "description": "The yield value.",
+                  "type": "number",
+                  "format": "float",
+                  "example": 216
+                }
+              }
+            },
+            "planting_date": {
+              "description": "The date when the crop was planted.",
+              "type": "string",
+              "format": "date",
+              "example": "2020-06-15"
+            },
+            "planting_density": {
+              "title": "PlantingDensity",
+              "description": "The planting density of the crop.",
+              "type": "object",
+              "required": [
+                "unit",
+                "value"
+              ],
+              "properties": {
+                "unit": {
+                  "title": "PlantingDensityUnit",
+                  "description": "The planting density unit.",
+                  "type": "string",
+                  "enum": [
+                    "seeds/ac",
+                    "lbs/ac"
+                  ]
+                },
+                "value": {
+                  "description": "The planting density value.",
+                  "type": "number",
+                  "format": "float",
+                  "example": 30
+                }
+              }
+            },
+            "termination_date": {
+              "description": "The date when the crop was terminated.",
+              "type": "string",
+              "format": "date",
+              "example": "2020-10-28"
+            },
+            "termination_method": {
+              "title": "TerminationMethod",
+              "description": "The method used for terminating the crop.",
+              "type": "string",
+              "enum": [
+                "Mechanical harvest; grain",
+                "Mechanical harvest; silage",
+                "Grazing",
+                "Herbicide application",
+                "Winter kill/frost",
+                "Incorporation",
+                "Mowing",
+                "Rolling/crimping"
+              ]
+            },
+            "irrigation": {
+              "description": "Indicates whether irrigation was used for the crop.",
+              "type": "boolean",
+              "example": true
+            },
+            "residual_removal_method_after_termination": {
+              "title": "ResidueRemovalMethod",
+              "description": "The method used for residual removal after termination.",
+              "type": "string",
+              "enum": [
+                "None",
+                "Burning",
+                "Grazing",
+                "Mechanical removal/baling"
+              ],
+              "example": "Grazing"
+            },
+            "residual_removal_percentage_after_termination": {
+              "title": "ResidueRemovalPercentage",
+              "description": "The percentage of residual removal after termination.",
+              "type": "string",
+              "enum": [
+                "<25%",
+                "25-50%",
+                "50-75%",
+                ">75%"
+              ]
+            },
+            "data_source": {
+              "description": "Per-attribute source attribution for this crop record. readOnly, pipeline-computed.",
+              "type": "object",
+              "readOnly": true,
+              "properties": {
+                "crop_type": {
+                  "description": "Source for the crop type mapping (F/G/C)",
+                  "type": "string",
+                  "enum": [
+                    "F",
+                    "G",
+                    "C"
+                  ]
+                },
+                "planting_date": {
+                  "description": "Source for the planting date (F/G/C)",
+                  "type": "string",
+                  "enum": [
+                    "F",
+                    "G",
+                    "C"
+                  ]
+                },
+                "termination_date": {
+                  "description": "Source for the termination date (F/G/C)",
+                  "type": "string",
+                  "enum": [
+                    "F",
+                    "G",
+                    "C"
+                  ]
+                },
+                "irrigation": {
+                  "description": "Source for the irrigation flag (F/G/C)",
+                  "type": "string",
+                  "enum": [
+                    "F",
+                    "G",
+                    "C"
+                  ]
+                },
+                "yield": {
+                  "description": "Source for the yield value (F/G/C)",
+                  "type": "string",
+                  "enum": [
+                    "F",
+                    "G",
+                    "C"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "Tillage": {
+        "type": "array",
+        "items": {
+          "title": "Tillage",
+          "type": "object",
+          "required": [
+            "date",
+            "type"
+          ],
+          "properties": {
+            "date": {
+              "description": "Tillage date.",
+              "type": "string",
+              "format": "date",
+              "example": "2020-11-05"
+            },
+            "type": {
+              "title": "TillageType",
+              "description": "The type of tillage performed.",
+              "type": "string",
+              "enum": [
+                "Deep tillage (deeper than 10 in)",
+                "Medium tillage (5 - 10 in)",
+                "Shallow tillage (1 - 4 in)",
+                "Strip tillage",
+                "Post-planting tillage",
+                "Fallow tillage",
+                "No tillage"
+              ]
+            },
+            "data_source": {
+              "description": "Source attribution for this record.\n- `F`: Farmer-provided\n- `G`: Gap-filled by the pipeline\n- `C`: Corrected by the pipeline\n",
+              "type": "string",
+              "readOnly": true,
+              "enum": [
+                "F",
+                "G",
+                "C"
+              ]
+            }
+          }
+        }
+      },
+      "Fertilizer": {
+        "type": "array",
+        "items": {
+          "title": "Fertilizer",
+          "type": "object",
+          "required": [
+            "date",
+            "method",
+            "types",
+            "inhibitor"
+          ],
+          "properties": {
+            "date": {
+              "description": "Fertilizer date.",
+              "type": "string",
+              "format": "date",
+              "example": "2020-04-01"
+            },
+            "method": {
+              "title": "FertilizerMethod",
+              "description": "The method of fertilizer application.",
+              "type": "string",
+              "enum": [
+                "Banded",
+                "Broadcast",
+                "Broadcast with incorporation",
+                "Injection/ sub-surface banded",
+                "Irrigation/fertigation"
+              ]
+            },
+            "types": {
+              "description": "Fertilizer application type and rates.",
+              "type": "array",
+              "example": [
+                {
+                  "type": "UAN-28",
+                  "rate": {
+                    "unit": "gal/ac",
+                    "value": 20
+                  },
+                  "n_rate": {
+                    "unit": "lbs/ac",
+                    "value": 30
+                  },
+                  "p_rate": {
+                    "unit": "lbs/ac",
+                    "value": 15
+                  },
+                  "k_rate": {
+                    "unit": "lbs/ac",
+                    "value": 10
+                  }
+                }
+              ],
+              "items": {
+                "title": "FertilizerProduct",
+                "type": "object",
+                "required": [
+                  "type",
+                  "rate"
+                ],
+                "properties": {
+                  "type": {
+                    "title": "FertilizerType",
+                    "description": "The type of fertilizer.",
+                    "type": "string",
+                    "example": "Custom Blend (liquid)",
+                    "enum": [
+                      "10-34-0 (Starter)",
+                      "Anhydrous Ammonia",
+                      "ATS",
+                      "Custom Blend (liquid)",
+                      "KTS",
+                      "UAN-28",
+                      "UAN-32",
+                      "Ammonium Nitrate",
+                      "AMS",
+                      "Custom Blend (solid)",
+                      "DAP",
+                      "K Mag",
+                      "MAP",
+                      "MESZ 12-40",
+                      "NPSZ 12-45",
+                      "Potash",
+                      "Urea",
+                      "Potassium Sulfate",
+                      "ESN (Slow Release)",
+                      "Super U (Slow Release)",
+                      "TSP",
+                      "Lime"
+                    ]
+                  },
+                  "rate": {
+                    "title": "FertilizerRate",
+                    "description": "Fertilizer rate.",
+                    "type": "object",
+                    "required": [
+                      "unit",
+                      "value"
+                    ],
+                    "properties": {
+                      "unit": {
+                        "title": "RateUnit",
+                        "description": "The unit of rate.",
+                        "type": "string",
+                        "enum": [
+                          "lbs/ac",
+                          "gal/ac"
+                        ]
+                      },
+                      "value": {
+                        "description": "The value of rate.",
+                        "type": "number",
+                        "format": "float",
+                        "example": 515,
+                        "minimum": 0
+                      }
+                    }
+                  },
+                  "n_rate": {
+                    "title": "NitrogenRate",
+                    "description": "Nitrogen rate.",
+                    "type": "object",
+                    "required": [
+                      "unit",
+                      "value"
+                    ],
+                    "properties": {
+                      "unit": {
+                        "description": "The unit of nitrogen rate.",
+                        "type": "string",
+                        "enum": [
+                          "lbs/ac"
+                        ]
+                      },
+                      "value": {
+                        "description": "The value of nitrogen rate.",
+                        "type": "number",
+                        "format": "float",
+                        "example": 175,
+                        "minimum": 0
+                      }
+                    }
+                  },
+                  "p_rate": {
+                    "title": "PhosphorusRate",
+                    "description": "Phosphorous rate.",
+                    "type": "object",
+                    "required": [
+                      "unit",
+                      "value"
+                    ],
+                    "properties": {
+                      "unit": {
+                        "description": "The unit of phosphorous rate.",
+                        "type": "string",
+                        "enum": [
+                          "lbs/ac"
+                        ]
+                      },
+                      "value": {
+                        "description": "The value of phosphorous rate.",
+                        "type": "number",
+                        "format": "float",
+                        "example": 26,
+                        "minimum": 0
+                      }
+                    }
+                  },
+                  "k_rate": {
+                    "title": "PotassiumRate",
+                    "description": "Potassium rate.",
+                    "type": "object",
+                    "required": [
+                      "unit",
+                      "value"
+                    ],
+                    "properties": {
+                      "unit": {
+                        "description": "The unit of potassium rate.",
+                        "type": "string",
+                        "enum": [
+                          "lbs/ac"
+                        ]
+                      },
+                      "value": {
+                        "description": "The value of potassium rate.",
+                        "type": "number",
+                        "format": "float",
+                        "example": 50,
+                        "minimum": 0
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "inhibitor": {
+              "description": "Indicates the presence of an inhibitor.",
+              "type": "boolean",
+              "example": true
+            },
+            "data_source": {
+              "description": "Source attribution for this record.\n- `F`: Farmer-provided\n- `G`: Gap-filled by the pipeline\n- `C`: Corrected by the pipeline\n",
+              "type": "string",
+              "readOnly": true,
+              "enum": [
+                "F",
+                "G",
+                "C"
+              ]
+            }
+          }
+        }
+      },
+      "Manure": {
+        "type": "array",
+        "items": {
+          "title": "Manure",
+          "type": "object",
+          "required": [
+            "date",
+            "form",
+            "animal_species",
+            "rate"
+          ],
+          "properties": {
+            "date": {
+              "description": "Manure date.",
+              "type": "string",
+              "format": "date",
+              "example": "2020-07-01"
+            },
+            "form": {
+              "title": "ManureForm",
+              "description": "The form of manure.",
+              "type": "string",
+              "enum": [
+                "Lagoon liquid",
+                "Slurry liquid",
+                "Semi-dry",
+                "Dry"
+              ]
+            },
+            "animal_species": {
+              "title": "AnimalSpecies",
+              "description": "The species of animal generating the manure.",
+              "type": "string",
+              "enum": [
+                "Dairy cow",
+                "Beef cow",
+                "Hogs",
+                "Poultry",
+                "Horse",
+                "Sheep",
+                "Straw",
+                "Others"
+              ]
+            },
+            "rate": {
+              "title": "ManureRate",
+              "description": "Manure rate.",
+              "type": "object",
+              "required": [
+                "unit",
+                "value"
+              ],
+              "properties": {
+                "unit": {
+                  "title": "RateUnit",
+                  "description": "The unit of the rate.",
+                  "type": "string",
+                  "enum": [
+                    "gal/ac",
+                    "lbs/ac"
+                  ]
+                },
+                "value": {
+                  "description": "The value of the rate.",
+                  "type": "number",
+                  "format": "float",
+                  "example": 18525,
+                  "minimum": 0
+                }
+              }
+            },
+            "c_rate": {
+              "title": "ManureCarbonRate",
+              "description": "Carbon rate.",
+              "type": "object",
+              "required": [
+                "unit",
+                "value"
+              ],
+              "properties": {
+                "unit": {
+                  "description": "The unit of the carbon rate.",
+                  "type": "string",
+                  "enum": [
+                    "lbs/ac"
+                  ]
+                },
+                "value": {
+                  "description": "The value of the carbon rate.",
+                  "type": "number",
+                  "format": "float",
+                  "example": 3705,
+                  "minimum": 0
+                }
+              }
+            },
+            "n_rate": {
+              "title": "ManureNitrogenRate",
+              "description": "Nitrogen rate.",
+              "type": "object",
+              "required": [
+                "unit",
+                "value"
+              ],
+              "properties": {
+                "unit": {
+                  "description": "The unit of the nitrogen rate.",
+                  "type": "string",
+                  "enum": [
+                    "lbs/ac"
+                  ]
+                },
+                "value": {
+                  "description": "The value of the nitrogen rate.",
+                  "type": "integer",
+                  "example": 195,
+                  "minimum": 0
+                }
+              }
+            },
+            "p_rate": {
+              "title": "ManurePhosphorusRate",
+              "description": "Phosphorous rate.",
+              "type": "object",
+              "required": [
+                "unit",
+                "value"
+              ],
+              "properties": {
+                "unit": {
+                  "description": "The unit of the phosphorus rate.",
+                  "type": "string",
+                  "enum": [
+                    "lbs/ac"
+                  ]
+                },
+                "value": {
+                  "description": "The value of the phosphorus rate.",
+                  "type": "number",
+                  "format": "float",
+                  "example": 80,
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "SoilSample": {
+        "type": "array",
+        "items": {
+          "title": "SoilSample",
+          "type": "object",
+          "required": [
+            "date",
+            "depth",
+            "geometry",
+            "soc",
+            "bulk_density"
+          ],
+          "properties": {
+            "date": {
+              "description": "Date on which the soil samples are taken.",
+              "type": "string",
+              "format": "date",
+              "example": "2020-07-01"
+            },
+            "depth": {
+              "title": "SoilSampleDepth",
+              "description": "Depth identifies the soil layer for which the average soc and bulk density is measured.\n- “0-15cm” means clients will provide the average of SOC and bulk density from 0cm to 15cm.\n- “0-30cm” means clients will provide the average of SOC and bulk density from 0cm to 30cm.\n- “0-60cm” means clients will provide the average of SOC and bulk density from 0cm to 60cm.",
+              "type": "string",
+              "enum": [
+                "0-15cm",
+                "0-30cm",
+                "0-60cm"
+              ]
+            },
+            "geometry": {
+              "type": "string",
+              "description": "WKT representation of the field point (latitude and longitude) where the soil sample was taken from. The geometry type is Point. If the latitude/longitude has more than 7 decimal places, it would be rounded off to 7 decimal places.",
+              "format": "wkt",
+              "example": "POINT(-90.0851 40.53223)"
+            },
+            "soc": {
+              "title": "SoilOrganicCarbon",
+              "description": "Soil organic carbon measured on the sampled point.",
+              "type": "object",
+              "required": [
+                "unit",
+                "value"
+              ],
+              "properties": {
+                "unit": {
+                  "description": "The unit of the soc (grams of carbon per kilogram).",
+                  "type": "string",
+                  "enum": [
+                    "g C kg-1"
+                  ]
+                },
+                "value": {
+                  "description": "The value of the soc.",
+                  "type": "number",
+                  "format": "float",
+                  "example": 14.01,
+                  "exclusiveMinimum": 0
+                }
+              }
+            },
+            "bulk_density": {
+              "title": "BulkDensity",
+              "description": "Bulk density measured on the sampled point.",
+              "type": "object",
+              "required": [
+                "unit",
+                "value"
+              ],
+              "properties": {
+                "unit": {
+                  "description": "The unit of the bulk_density (megagrams per cubic meter).",
+                  "type": "string",
+                  "enum": [
+                    "Mg m-3"
+                  ]
+                },
+                "value": {
+                  "description": "The value of the bulk_density.",
+                  "type": "number",
+                  "format": "float",
+                  "example": 0.21,
+                  "exclusiveMinimum": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "InterventionOrderSubmitted": {
+        "type": "object",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/OrderBase"
+          },
+          {
+            "properties": {
+              "fields": {
+                "type": "array",
+                "items": {
+                  "title": "InterventionField",
+                  "type": "object",
+                  "required": [
+                    "geometry",
+                    "year_of_practice_change",
+                    "crop",
+                    "tillage",
+                    "fertilizer"
+                  ],
+                  "properties": {
+                    "geometry": {
+                      "$ref": "#/components/schemas/Geometry"
+                    },
+                    "year_of_practice_change": {
+                      "description": "The year of adopting the new practice.",
+                      "type": "integer",
+                      "format": "year",
+                      "example": 2020
+                    },
+                    "cps_code": {
+                      "$ref": "#/components/schemas/CpsCode"
+                    },
+                    "crop": {
+                      "description": "A list of crop data objects on the field.",
+                      "$ref": "#/components/schemas/Crop"
+                    },
+                    "tillage": {
+                      "description": "A list of tillage data objects on the field.",
+                      "$ref": "#/components/schemas/Tillage"
+                    },
+                    "fertilizer": {
+                      "description": "A list of fertilizer data objects on the field.",
+                      "$ref": "#/components/schemas/Fertilizer"
+                    },
+                    "manure": {
+                      "description": "A list of manure data objects on the field.",
+                      "$ref": "#/components/schemas/Manure"
+                    },
+                    "soil_samples": {
+                      "description": "A list of soil data objects on the field.",
+                      "$ref": "#/components/schemas/SoilSample"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "InventoryOrderSubmitted": {
+        "description": "A representation of an order",
+        "type": "object",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/OrderBase"
+          },
+          {
+            "properties": {
+              "fields": {
+                "type": "array",
+                "items": {
+                  "title": "InventoryField",
+                  "type": "object",
+                  "required": [
+                    "geometry",
+                    "crop",
+                    "tillage",
+                    "fertilizer"
+                  ],
+                  "properties": {
+                    "geometry": {
+                      "$ref": "#/components/schemas/Geometry"
+                    },
+                    "year_of_practice_change": {
+                      "description": "The year of adopting the new practice.",
+                      "type": "integer",
+                      "format": "year",
+                      "example": null
+                    },
+                    "cps_code": {
+                      "$ref": "#/components/schemas/CpsCode"
+                    },
+                    "crop": {
+                      "description": "A list of crop data objects on the field.",
+                      "$ref": "#/components/schemas/Crop"
+                    },
+                    "tillage": {
+                      "description": "A list of tillage data objects on the field.",
+                      "$ref": "#/components/schemas/Tillage"
+                    },
+                    "fertilizer": {
+                      "description": "A list of fertilizer data objects on the field.",
+                      "$ref": "#/components/schemas/Fertilizer"
+                    },
+                    "manure": {
+                      "description": "A list of manure data objects on the field.",
+                      "$ref": "#/components/schemas/Manure"
+                    },
+                    "soil_samples": {
+                      "description": "A list of soil data objects on the field.",
+                      "$ref": "#/components/schemas/SoilSample"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "DryRunResult": {
+        "type": "object",
+        "description": "Result of a dry run. Returned only when `dry_run=true` and the order passes validation.",
+        "required": [
+          "valid",
+          "field_count",
+          "total_acreage"
+        ],
+        "properties": {
+          "valid": {
+            "description": "Always `true`. Invalid orders return `400` instead.",
+            "type": "boolean",
+            "example": true
+          },
+          "field_count": {
+            "description": "Number of fields in the order.",
+            "type": "integer",
+            "example": 1
+          },
+          "total_acreage": {
+            "description": "Total area of all field boundaries, in acres.",
+            "type": "number",
+            "format": "float",
+            "example": 79.42
+          }
+        }
+      },
+      "InterventionOrderResponse": {
+        "description": "A representation of an order.",
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "description": "The project ID under which this order will be submitted.",
+            "type": "string",
+            "format": "uuid"
+          },
+          "project_type": {
+            "description": "The order will be submitted under Intervention project.",
+            "type": "string",
+            "example": "Intervention"
+          },
+          "name": {
+            "description": "Order Name.",
+            "type": "string",
+            "example": "My new order"
+          },
+          "crs": {
+            "description": "The Coordinate Reference System (CRS) for the field boundary geometries in this order.",
+            "type": "string",
+            "format": "crs",
+            "default": "EPSG:4326"
+          },
+          "fields": {
+            "description": "A list of field objects containing geometry and field historical information.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "geometry": {
+                  "$ref": "#/components/schemas/Geometry"
+                },
+                "user_fid": {
+                  "format": "string",
+                  "$ref": "#/components/schemas/UserFid"
+                }
+              }
+            }
+          }
+        }
+      },
+      "InventoryOrderResponse": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "description": "The project ID under which this order will be submitted.",
+            "type": "string",
+            "format": "uuid"
+          },
+          "project_type": {
+            "description": "The order will be submitted under Inventory project.",
+            "type": "string",
+            "example": "Inventory"
+          },
+          "name": {
+            "description": "Order Name.",
+            "type": "string",
+            "example": "My new order"
+          },
+          "crs": {
+            "description": "The Coordinate Reference System (CRS) for the field boundary geometries in this order.",
+            "type": "string",
+            "format": "crs",
+            "default": "EPSG:4326"
+          },
+          "fields": {
+            "description": "A list of field objects containing geometry and field historical information.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "geometry": {
+                  "$ref": "#/components/schemas/Geometry"
+                },
+                "user_fid": {
+                  "format": "string",
+                  "$ref": "#/components/schemas/UserFid"
+                }
+              }
+            }
+          }
+        }
+      },
+      "OrderWithId": {
+        "description": "A representation of an order",
+        "type": "object",
+        "allOf": [
+          {
+            "properties": {
+              "order_id": {
+                "description": "UUID for the order",
+                "type": "string",
+                "format": "uuid"
+              },
+              "status": {
+                "description": "Status of the order. Once the status is `ORDER_FINISHED`, the user can fetch the crop and carbon data via `GET /reports`",
+                "type": "string",
+                "enum": [
+                  "ORDER_SUBMITTED",
+                  "ORDER_PROCESSING",
+                  "ORDER_FINISHED"
+                ]
+              }
+            },
+            "oneOf": [
+              {
+                "title": "Intervention Order",
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/InterventionOrderResponse"
+                  }
+                ]
+              },
+              {
+                "title": "Inventory Order",
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/InventoryOrderResponse"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "OrderFull": {
+        "description": "A representation of an order",
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Contains the order details",
+            "$ref": "#/components/schemas/OrderWithId"
+          },
+          "metadata": {
+            "type": "object",
+            "description": "An object containing metadata related to the processing of field information",
+            "properties": {
+              "component": {
+                "type": "string",
+                "example": "api"
+              },
+              "version": {
+                "type": "string",
+                "description": "Contains API version information",
+                "example": "v1.0.0"
+              }
+            }
+          }
+        }
+      },
+      "Error_InvalidOrdersBody": {
+        "type": "object",
+        "description": "The `message` names every invalid value and where it is. Field-level problems are keyed by position in the\nrequest: `fields` → field index → component (`crop`, `tillage`, `fertilizer`, `manure`, `soil_samples`) →\nitem index → property name. Cross-field checks (historical years, season, nitrogen and phosphorus totals) are\nkeyed by field instead. Fix only the values named and send the order again.\n",
+        "properties": {
+          "message": {
+            "description": "A human-readable message describing the error",
+            "type": "string",
+            "example": "{'fields': {0: {'crop': {1: {'year': ['Missing data for required field.']}}}}}"
+          }
+        }
+      },
+      "Error_ExpiredAccessToken": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "description": "A human-readable message describing the error",
+            "type": "string",
+            "example": "The incoming token has expired"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "description": "A human-readable message describing the error",
+            "type": "string",
+            "example": "A message describing error"
+          }
+        }
+      },
+      "Error_TooManyRequests": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "description": "Too Many Requests",
+            "type": "string",
+            "example": "The user has sent too many requests in a given amount of time (\"rate limiting\")"
+          }
+        }
+      },
+      "Error_InternalServerError": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "description": "A human-readable message describing the error",
+            "type": "string",
+            "example": "INTERNAL SERVER ERROR"
+          }
+        }
+      },
+      "Error_NoSuchOrder": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "description": "A human-readable message describing the error",
+            "type": "string",
+            "example": "Order with such ID does not exist"
+          }
+        }
+      },
+      "Error_OrderAlreadyProcessing": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "description": "Conflict",
+            "type": "string",
+            "example": "Request conflict"
+          }
+        }
+      },
+      "ReportBase": {
+        "description": "A representation of an order",
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "description": "Project identifier",
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "description": "Order Name.",
+            "type": "string",
+            "example": "My new order"
+          },
+          "crs": {
+            "description": "The Coordinate Reference System (CRS) for the field boundary geometries in this order.",
+            "type": "string",
+            "format": "crs",
+            "default": "EPSG:4326"
+          },
+          "status": {
+            "description": "Status of the order. Once the status is `ORDER_FINISHED`, the user can fetch the ecosys and comet-planner reports.",
+            "type": "string",
+            "enum": [
+              "ORDER_SUBMITTED",
+              "ORDER_PROCESSING",
+              "ORDER_FINISHED"
+            ]
+          },
+          "order_id": {
+            "description": "UUID for the order",
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "FieldId": {
+        "description": "UUID for the field",
+        "type": "string",
+        "format": "uuid"
+      },
+      "EmissionBreakdown": {
+        "description": "Per-subfield LCA emission breakdown grouped by crop type.\nAll emission values are in Ton CO2-eq per acre per year.\n",
+        "type": "object",
+        "required": [
+          "subfield_id",
+          "crop"
+        ],
+        "example": {
+          "subfield_id": 0,
+          "crop": [
+            {
+              "type": "Spring Wheat",
+              "source": [
+                {
+                  "year": 2023,
+                  "factual": {
+                    "energy_use_from_farm_machinery": {
+                      "on_farm_energy": 0.0969,
+                      "manure_application": 0
+                    },
+                    "upstream_manufacturing": {
+                      "fertilizer": 0.1327,
+                      "chemicals": 0.0085
+                    },
+                    "on_farm_ghg_emissions": {
+                      "soc": 0.77,
+                      "n2o_direct": 0.02,
+                      "n2o_indirect": 0.21,
+                      "ch4": -0.06
+                    },
+                    "final_output": {
+                      "net_emission_factor": 1.1086,
+                      "emission_factor": 1.1641,
+                      "removal": 0
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "Alfalfa",
+              "source": [
+                {
+                  "year": 2020,
+                  "factual": {
+                    "on_farm_ghg_emissions": {
+                      "soc": -0.33,
+                      "n2o_direct": 0.74,
+                      "n2o_indirect": 0.19,
+                      "ch4": -0.03
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "properties": {
+          "subfield_id": {
+            "description": "Subfield identifier.",
+            "type": "integer"
+          },
+          "crop": {
+            "description": "Emission breakdown entries grouped by crop type.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "type",
+                "source"
+              ],
+              "properties": {
+                "type": {
+                  "description": "Mapped crop type name.",
+                  "type": "string"
+                },
+                "source": {
+                  "description": "Per-year emission sources for this crop type.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "year"
+                    ],
+                    "properties": {
+                      "year": {
+                        "description": "Reporting year for the emission breakdown.",
+                        "type": "integer"
+                      },
+                      "factual": {
+                        "description": "Factual scenario LCA emission layers.\nEmission categories whose values are all null are omitted from the response.\n",
+                        "type": "object",
+                        "properties": {
+                          "energy_use_from_farm_machinery": {
+                            "description": "Energy use from farm machinery emissions.",
+                            "type": "object",
+                            "properties": {
+                              "on_farm_energy": {
+                                "description": "On-farm energy emissions (Ton CO2-eq/ac/yr).",
+                                "type": "number",
+                                "format": "float"
+                              },
+                              "manure_application": {
+                                "description": "Manure application energy emissions (Ton CO2-eq/ac/yr).",
+                                "type": "number",
+                                "format": "float"
+                              }
+                            }
+                          },
+                          "upstream_manufacturing": {
+                            "description": "Upstream manufacturing emissions.",
+                            "type": "object",
+                            "properties": {
+                              "fertilizer": {
+                                "description": "Fertilizer manufacturing emissions (Ton CO2-eq/ac/yr).",
+                                "type": "number",
+                                "format": "float"
+                              },
+                              "chemicals": {
+                                "description": "Chemical manufacturing emissions (Ton CO2-eq/ac/yr).",
+                                "type": "number",
+                                "format": "float"
+                              }
+                            }
+                          },
+                          "on_farm_ghg_emissions": {
+                            "description": "On-farm GHG emissions.",
+                            "type": "object",
+                            "properties": {
+                              "soc": {
+                                "description": "Soil organic carbon emissions (Ton CO2-eq/ac/yr).",
+                                "type": "number",
+                                "format": "float"
+                              },
+                              "n2o_direct": {
+                                "description": "Direct N2O emissions (Ton CO2-eq/ac/yr).",
+                                "type": "number",
+                                "format": "float"
+                              },
+                              "n2o_indirect": {
+                                "description": "Indirect N2O emissions (Ton CO2-eq/ac/yr).",
+                                "type": "number",
+                                "format": "float"
+                              },
+                              "ch4": {
+                                "description": "Methane emissions (Ton CO2-eq/ac/yr).",
+                                "type": "number",
+                                "format": "float"
+                              }
+                            }
+                          },
+                          "final_output": {
+                            "description": "Final LCA output values.",
+                            "type": "object",
+                            "properties": {
+                              "net_emission_factor": {
+                                "description": "Net emission factor (Ton CO2-eq/ac/yr).",
+                                "type": "number",
+                                "format": "float"
+                              },
+                              "emission_factor": {
+                                "description": "Emission factor (Ton CO2-eq/ac/yr).",
+                                "type": "number",
+                                "format": "float"
+                              },
+                              "removal": {
+                                "description": "Carbon removal (Ton CO2-eq/ac/yr).",
+                                "type": "number",
+                                "format": "float"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "counterfactual": {
+                        "description": "Counterfactual scenario LCA emission layers.\nEmission categories whose values are all null are omitted from the response.\n",
+                        "type": "object",
+                        "properties": {
+                          "energy_use_from_farm_machinery": {
+                            "description": "Energy use from farm machinery emissions.",
+                            "type": "object",
+                            "properties": {
+                              "on_farm_energy": {
+                                "description": "On-farm energy emissions (Ton CO2-eq/ac/yr).",
+                                "type": "number",
+                                "format": "float"
+                              },
+                              "manure_application": {
+                                "description": "Manure application energy emissions (Ton CO2-eq/ac/yr).",
+                                "type": "number",
+                                "format": "float"
+                              }
+                            }
+                          },
+                          "upstream_manufacturing": {
+                            "description": "Upstream manufacturing emissions.",
+                            "type": "object",
+                            "properties": {
+                              "fertilizer": {
+                                "description": "Fertilizer manufacturing emissions (Ton CO2-eq/ac/yr).",
+                                "type": "number",
+                                "format": "float"
+                              },
+                              "chemicals": {
+                                "description": "Chemical manufacturing emissions (Ton CO2-eq/ac/yr).",
+                                "type": "number",
+                                "format": "float"
+                              }
+                            }
+                          },
+                          "on_farm_ghg_emissions": {
+                            "description": "On-farm GHG emissions.",
+                            "type": "object",
+                            "properties": {
+                              "soc": {
+                                "description": "Soil organic carbon emissions (Ton CO2-eq/ac/yr).",
+                                "type": "number",
+                                "format": "float"
+                              },
+                              "n2o_direct": {
+                                "description": "Direct N2O emissions (Ton CO2-eq/ac/yr).",
+                                "type": "number",
+                                "format": "float"
+                              },
+                              "n2o_indirect": {
+                                "description": "Indirect N2O emissions (Ton CO2-eq/ac/yr).",
+                                "type": "number",
+                                "format": "float"
+                              },
+                              "ch4": {
+                                "description": "Methane emissions (Ton CO2-eq/ac/yr).",
+                                "type": "number",
+                                "format": "float"
+                              }
+                            }
+                          },
+                          "final_output": {
+                            "description": "Final LCA output values.",
+                            "type": "object",
+                            "properties": {
+                              "net_emission_factor": {
+                                "description": "Net emission factor (Ton CO2-eq/ac/yr).",
+                                "type": "number",
+                                "format": "float"
+                              },
+                              "emission_factor": {
+                                "description": "Emission factor (Ton CO2-eq/ac/yr).",
+                                "type": "number",
+                                "format": "float"
+                              },
+                              "removal": {
+                                "description": "Carbon removal (Ton CO2-eq/ac/yr).",
+                                "type": "number",
+                                "format": "float"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "EcosysYearlyData": {
+        "description": "Ecosys year wise data",
+        "type": "object",
+        "properties": {
+          "dsoc": {
+            "type": "number",
+            "format": "float",
+            "description": "Annual changes in SOC (Soil Organic Carbon) at the top 30 cm of soil (positive means carbon sequestration)\n- **Unit**: Ton CO2, eq per acre per year\n"
+          },
+          "n2o_direct": {
+            "type": "number",
+            "format": "float",
+            "description": "Annual direct N2O emissions\n- **Unit**: Ton CO2, eq per acre per year\n"
+          },
+          "n2o_indirect": {
+            "type": "number",
+            "format": "float",
+            "description": "Annual indirect N2O emissions\n- **Unit**: Ton CO2, eq per acre per year\n"
+          },
+          "ch4": {
+            "type": "number",
+            "format": "float",
+            "description": "Annual methane emissions\n- **Unit**: Ton CO2, eq per acre per year\n"
+          },
+          "ghg": {
+            "type": "number",
+            "format": "float",
+            "description": "Annual total GHG emissions is calculated by adding SOC emissions (negative of dSOC), direct and indirect N2O emissions, and CH4 emissions together\n- **Unit**: Ton CO2, eq per acre per year\n"
+          }
+        }
+      },
+      "InterventionEcosysResponse": {
+        "description": "Ecosys report response for Intervention project orders.",
+        "type": "object",
+        "properties": {
+          "field_id": {
+            "$ref": "#/components/schemas/FieldId"
+          },
+          "user_fid": {
+            "$ref": "#/components/schemas/UserFid"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/Geometry"
+          },
+          "practice_data": {
+            "description": "Historical and practice change year data",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "subfield_id": {
+                  "description": "Subfield identifier.",
+                  "type": "number"
+                },
+                "geometry": {
+                  "$ref": "#/components/schemas/Geometry"
+                },
+                "crop": {
+                  "description": "A list of crop data objects on the field.",
+                  "$ref": "#/components/schemas/Crop"
+                },
+                "tillage": {
+                  "description": "A list of tillage data objects on the field.",
+                  "$ref": "#/components/schemas/Tillage"
+                },
+                "fertilizer": {
+                  "description": "A list of fertilizer data objects on the field.",
+                  "$ref": "#/components/schemas/Fertilizer"
+                },
+                "manure": {
+                  "description": "A list of manure data objects on the field.",
+                  "$ref": "#/components/schemas/Manure"
+                }
+              }
+            }
+          },
+          "emission_breakdown": {
+            "description": "Per-subfield, per-crop LCA emission breakdown. null when LCA data is not available.\n",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/EmissionBreakdown"
+            },
+            "example": [
+              {
+                "subfield_id": 0,
+                "crop": [
+                  {
+                    "type": "Spring Wheat",
+                    "source": [
+                      {
+                        "year": 2023,
+                        "factual": {
+                          "energy_use_from_farm_machinery": {
+                            "on_farm_energy": 0.0969,
+                            "manure_application": 0
+                          },
+                          "upstream_manufacturing": {
+                            "fertilizer": 0.1327,
+                            "chemicals": 0.0085
+                          },
+                          "on_farm_ghg_emissions": {
+                            "soc": 0.77,
+                            "n2o_direct": 0.02,
+                            "n2o_indirect": 0.21,
+                            "ch4": -0.06
+                          },
+                          "final_output": {
+                            "net_emission_factor": 1.1086,
+                            "emission_factor": 1.1641,
+                            "removal": 0
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "Alfalfa",
+                    "source": [
+                      {
+                        "year": 2020,
+                        "factual": {
+                          "on_farm_ghg_emissions": {
+                            "soc": -0.33,
+                            "n2o_direct": 0.74,
+                            "n2o_indirect": 0.19,
+                            "ch4": -0.03
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "ecosys_data": {
+            "description": "Ecosys GHG results for the field.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "year": {
+                  "description": "Reporting year for GHG data.",
+                  "type": "integer",
+                  "example": 2021
+                },
+                "factual": {
+                  "description": "Factual ghg data.",
+                  "$ref": "#/components/schemas/EcosysYearlyData"
+                },
+                "counterfactual": {
+                  "description": "Counterfactual ghg data.",
+                  "$ref": "#/components/schemas/EcosysYearlyData"
+                }
+              }
+            },
+            "example": [
+              {
+                "year": 2018,
+                "factual": {
+                  "dsoc": 0,
+                  "n2o_direct": 0,
+                  "n2o_indirect": 0,
+                  "ch4": 0,
+                  "ghg": 0
+                }
+              },
+              {
+                "year": 2019,
+                "factual": {
+                  "dsoc": 0,
+                  "n2o_direct": 0,
+                  "n2o_indirect": 0,
+                  "ch4": 0,
+                  "ghg": 0
+                }
+              },
+              {
+                "year": 2020,
+                "factual": {
+                  "dsoc": 0,
+                  "n2o_direct": 0,
+                  "n2o_indirect": 0,
+                  "ch4": 0,
+                  "ghg": 0
+                }
+              },
+              {
+                "year": 2021,
+                "factual": {
+                  "dsoc": 0,
+                  "n2o_direct": 0,
+                  "n2o_indirect": 0,
+                  "ch4": 0,
+                  "ghg": 0
+                },
+                "counterfactual": {
+                  "dsoc": 0,
+                  "n2o_direct": 0,
+                  "n2o_indirect": 0,
+                  "ch4": 0,
+                  "ghg": 0
+                }
+              },
+              {
+                "year": 2022,
+                "factual": {
+                  "dsoc": 0,
+                  "n2o_direct": 0,
+                  "n2o_indirect": 0,
+                  "ch4": 0,
+                  "ghg": 0
+                },
+                "counterfactual": {
+                  "dsoc": 0,
+                  "n2o_direct": 0,
+                  "n2o_indirect": 0,
+                  "ch4": 0,
+                  "ghg": 0
+                }
+              },
+              {
+                "year": 2023,
+                "factual": {
+                  "dsoc": 0,
+                  "n2o_direct": 0,
+                  "n2o_indirect": 0,
+                  "ch4": 0,
+                  "ghg": 0
+                },
+                "counterfactual": {
+                  "dsoc": 0,
+                  "n2o_direct": 0,
+                  "n2o_indirect": 0,
+                  "ch4": 0,
+                  "ghg": 0
+                }
+              }
+            ]
+          },
+          "metadata": {
+            "type": "object",
+            "description": "An object containing metadata related to the processing of field information",
+            "properties": {
+              "component": {
+                "type": "string",
+                "example": "pipeline"
+              },
+              "version": {
+                "type": "object",
+                "description": "Contains pipeline version information",
+                "properties": {
+                  "input_processing_pipeline": {
+                    "type": "string",
+                    "description": "Habiterre input processing pipeline version",
+                    "example": "442fbb65e8a70bc7d6795f93436e0eb16928ba3e282a579b0ea27eb8376c1369"
+                  },
+                  "modeling_pipeline": {
+                    "type": "string",
+                    "description": "Habiterre modelling pipeline version",
+                    "example": "ec70f4e022a56dc9f4908cd59c4400cc622e399593e19a04e886ab99ce9d0127"
+                  },
+                  "ecosys_ht": {
+                    "type": "string",
+                    "description": "Habiterre ecosys model version",
+                    "example": "Ecosys_HT v1.0"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "InventoryEcosysResponse": {
+        "description": "Ecosys report response for Inventory project orders. Does not include ecosys_data.",
+        "type": "object",
+        "properties": {
+          "field_id": {
+            "$ref": "#/components/schemas/FieldId"
+          },
+          "user_fid": {
+            "$ref": "#/components/schemas/UserFid"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/Geometry"
+          },
+          "practice_data": {
+            "description": "Historical and practice change year data",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "subfield_id": {
+                  "description": "Subfield identifier.",
+                  "type": "number"
+                },
+                "geometry": {
+                  "$ref": "#/components/schemas/Geometry"
+                },
+                "crop": {
+                  "description": "A list of crop data objects on the field.",
+                  "$ref": "#/components/schemas/Crop"
+                },
+                "tillage": {
+                  "description": "A list of tillage data objects on the field.",
+                  "$ref": "#/components/schemas/Tillage"
+                },
+                "fertilizer": {
+                  "description": "A list of fertilizer data objects on the field.",
+                  "$ref": "#/components/schemas/Fertilizer"
+                },
+                "manure": {
+                  "description": "A list of manure data objects on the field.",
+                  "$ref": "#/components/schemas/Manure"
+                }
+              }
+            }
+          },
+          "emission_breakdown": {
+            "description": "Per-subfield, per-crop LCA emission breakdown. null when LCA data is not available.\n",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/EmissionBreakdown"
+            },
+            "example": [
+              {
+                "subfield_id": 0,
+                "crop": [
+                  {
+                    "type": "Spring Wheat",
+                    "source": [
+                      {
+                        "year": 2023,
+                        "factual": {
+                          "energy_use_from_farm_machinery": {
+                            "on_farm_energy": 0.0969,
+                            "manure_application": 0
+                          },
+                          "upstream_manufacturing": {
+                            "fertilizer": 0.1327,
+                            "chemicals": 0.0085
+                          },
+                          "on_farm_ghg_emissions": {
+                            "soc": 0.77,
+                            "n2o_direct": 0.02,
+                            "n2o_indirect": 0.21,
+                            "ch4": -0.06
+                          },
+                          "final_output": {
+                            "net_emission_factor": 1.1086,
+                            "emission_factor": 1.1641,
+                            "removal": 0
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "Alfalfa",
+                    "source": [
+                      {
+                        "year": 2020,
+                        "factual": {
+                          "on_farm_ghg_emissions": {
+                            "soc": -0.33,
+                            "n2o_direct": 0.74,
+                            "n2o_indirect": 0.19,
+                            "ch4": -0.03
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "metadata": {
+            "type": "object",
+            "description": "An object containing metadata related to the processing of field information",
+            "properties": {
+              "component": {
+                "type": "string",
+                "example": "pipeline"
+              },
+              "version": {
+                "type": "object",
+                "description": "Contains pipeline version information",
+                "properties": {
+                  "input_processing_pipeline": {
+                    "type": "string",
+                    "description": "Habiterre input processing pipeline version",
+                    "example": "442fbb65e8a70bc7d6795f93436e0eb16928ba3e282a579b0ea27eb8376c1369"
+                  },
+                  "modeling_pipeline": {
+                    "type": "string",
+                    "description": "Habiterre modelling pipeline version",
+                    "example": "ec70f4e022a56dc9f4908cd59c4400cc622e399593e19a04e886ab99ce9d0127"
+                  },
+                  "ecosys_ht": {
+                    "type": "string",
+                    "description": "Habiterre ecosys model version",
+                    "example": "Ecosys_HT v1.0"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "Ecosys": {
+        "description": "Successful response with ecosys data",
+        "type": "object",
+        "oneOf": [
+          {
+            "title": "Intervention Report",
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "description": "Contains the ecosys data",
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ReportBase"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "project_type": {
+                        "description": "The type of project for this order.",
+                        "type": "string",
+                        "example": "Intervention"
+                      },
+                      "fields": {
+                        "description": "A list of field objects containing ecosys report.",
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/components/schemas/InterventionEcosysResponse"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "title": "Inventory Report",
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "description": "Contains the ecosys data",
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ReportBase"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "project_type": {
+                        "description": "The type of project for this order.",
+                        "type": "string",
+                        "example": "Inventory"
+                      },
+                      "fields": {
+                        "description": "A list of field objects containing ecosys report.",
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/components/schemas/InventoryEcosysResponse"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "project_id": {
+        "description": "Project identifier",
+        "type": "string",
+        "format": "uuid"
+      },
+      "CometPlannerYearlyData": {
+        "description": "Comet planner yearwise data",
+        "type": "object",
+        "properties": {
+          "carbon_dioxide": {
+            "type": "number",
+            "format": "float",
+            "description": "Amount of carbon dioxide in metric tons",
+            "example": 6.73
+          },
+          "nitrogen": {
+            "type": "number",
+            "format": "float",
+            "description": "Amount of nitrogen in metric tons",
+            "example": -1.81
+          },
+          "methane": {
+            "type": "number",
+            "format": "float",
+            "description": "Amount of methane in metric tons",
+            "example": 0
+          },
+          "total_co2_equivalent": {
+            "type": "number",
+            "format": "float",
+            "description": "Total carbon dioxide equivalent in metric tons",
+            "example": 4.92
+          }
+        }
+      },
+      "name": {
+        "description": "Order Name.",
+        "type": "string",
+        "example": "My new order"
+      },
+      "crs": {
+        "description": "The Coordinate Reference System (CRS) for the field boundary geometries in this order.",
+        "type": "string",
+        "format": "crs",
+        "default": "EPSG:4326"
+      },
+      "status": {
+        "description": "Status of the order. Once the status is `ORDER_FINISHED`, the user can fetch the ecosys and comet-planner reports.",
+        "type": "string",
+        "enum": [
+          "ORDER_SUBMITTED",
+          "ORDER_PROCESSING",
+          "ORDER_FINISHED"
+        ]
+      },
+      "order_id": {
+        "description": "UUID for the order",
+        "type": "string",
+        "format": "uuid"
+      },
+      "CometPlanner": {
+        "description": "Successful response with conservation planning data",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Contains the conservation planning data",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/project_id"
+              },
+              {
+                "description": "Comet planner data",
+                "type": "object",
+                "properties": {
+                  "fields": {
+                    "description": "A list of field objects containing ecosys report.",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "field_id": {
+                          "$ref": "#/components/schemas/FieldId"
+                        },
+                        "comet_planner_data": {
+                          "type": "object",
+                          "description": "Comet planner data",
+                          "properties": {
+                            "year": {
+                              "description": "CPS year",
+                              "type": "object",
+                              "$ref": "#/components/schemas/CometPlannerYearlyData"
+                            }
+                          },
+                          "example": {
+                            "2024": {
+                              "carbon_dioxide": 6.73,
+                              "nitrogen": -1.81,
+                              "methane": 0,
+                              "total_co2_equivalent": 4.92
+                            }
+                          }
+                        },
+                        "geometry": {
+                          "$ref": "#/components/schemas/Geometry"
+                        },
+                        "user_fid": {
+                          "$ref": "#/components/schemas/UserFid"
+                        }
+                      }
+                    }
+                  },
+                  "name": {
+                    "$ref": "#/components/schemas/name"
+                  },
+                  "crs": {
+                    "$ref": "#/components/schemas/crs"
+                  },
+                  "status": {
+                    "$ref": "#/components/schemas/status"
+                  },
+                  "order_id": {
+                    "$ref": "#/components/schemas/order_id"
+                  }
+                }
+              }
+            ]
+          },
+          "version": {
+            "type": "object",
+            "description": "Contains API version information",
+            "properties": {
+              "API": {
+                "type": "string",
+                "example": "v1.0.0"
+              }
+            }
+          }
+        }
+      },
+      "FieldBoundary": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Contains the field boundaries data",
+            "properties": {
+              "field_boundaries": {
+                "$ref": "#/components/schemas/Geometry"
+              }
+            }
+          },
+          "version": {
+            "type": "object",
+            "description": "Contains API version information",
+            "properties": {
+              "API": {
+                "type": "string",
+                "example": "v1.0.0"
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "BadRequestOrders": {
+        "description": "Bad request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error_InvalidOrdersBody"
+            }
+          }
+        }
+      },
+      "MissingAccessToken": {
+        "description": "Missing access token",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error_ExpiredAccessToken"
+            }
+          }
+        }
+      },
+      "NotPermitted": {
+        "description": "Not permitted to perform this action",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "QuotaLimitExceeded": {
+        "description": "Quota limit exceeded",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error_TooManyRequests"
+            }
+          }
+        }
+      },
+      "InternalServerError": {
+        "description": "Internal Server Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error_InternalServerError"
+            }
+          }
+        }
+      },
+      "OrderAlreadyProcessing": {
+        "description": "Order is already being processed",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error_OrderAlreadyProcessing"
+            }
+          }
+        }
+      },
+      "BadRequest": {
+        "description": "Bad request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    }
+  },
+  "x-tagGroups": [
+    {
+      "name": "Guides",
+      "tags": [
+        "Get started",
+        "Build an order",
+        "Field geometry",
+        "Intervention orders",
+        "Validate and submit",
+        "Fetch reports",
+        "Using AI tools"
+      ]
+    },
+    {
+      "name": "API reference",
+      "tags": [
+        "Orders",
+        "Reports",
+        "Field Boundaries"
+      ]
+    }
+  ]
+}

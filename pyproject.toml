@@ -1,0 +1,55 @@
+[project]
+name = "habiterre-sdk"
+version = "0.1.0"
+description = "Typed Python client for the HabiTerre API"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.27",
+    "pydantic>=2.7",
+]
+
+[project.optional-dependencies]
+geo = [
+    "pyproj>=3.6",
+    "shapely>=2.0",
+]
+
+[dependency-groups]
+dev = [
+    "datamodel-code-generator[ruff]>=0.104",
+    "pyright>=1.1.380",
+    "pytest>=8",
+    "pytest-asyncio>=0.24",
+    "respx>=0.21",
+    "ruff>=0.6",
+]
+
+[project.urls]
+Documentation = "https://developers.habiterre.com"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/habiterre_sdk"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["src/habiterre_sdk/models/_generated.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pyright]
+include = ["src"]
+exclude = ["src/habiterre_sdk/models/_generated.py"]
+typeCheckingMode = "strict"
+pythonVersion = "3.11"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

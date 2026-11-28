@@ -1,0 +1,102 @@
+{
+  "project_id": "00000000-0000-0000-0000-000000000000",
+  "name": "CSV example 2025",
+  "crs": "EPSG:4326",
+  "fields": [
+    {
+      "geometry": "POLYGON ((-89.2519997 40.4709999, -89.2472847 40.4710917, -89.2474048 40.4746925, -89.25212 40.4746007, -89.2519997 40.4709999))",
+      "user_fid": "north_farm",
+      "crop": [
+        {
+          "year": 2025,
+          "type": "Corn",
+          "season": "Summer",
+          "yield": {
+            "unit": "bu/ac",
+            "value": 212.0
+          },
+          "planting_date": "2025-04-28",
+          "termination_date": "2025-10-14",
+          "termination_method": "Mechanical harvest; grain"
+        }
+      ],
+      "tillage": [
+        {
+          "date": "2025-04-28",
+          "type": "No tillage"
+        }
+      ],
+      "fertilizer": [
+        {
+          "date": "2025-04-20",
+          "method": "Broadcast",
+          "types": [
+            {
+              "type": "UAN-32",
+              "rate": {
+                "unit": "gal/ac",
+                "value": 29.93
+              }
+            }
+          ],
+          "inhibitor": false
+        }
+      ]
+    },
+    {
+      "geometry": "POLYGON ((-89.2519997 40.462, -89.2472853 40.4620918, -89.2474054 40.4656927, -89.25212 40.4656008, -89.2519997 40.462))",
+      "user_fid": "south_40",
+      "crop": [
+        {
+          "year": 2025,
+          "type": "Soybeans",
+          "season": "Summer",
+          "yield": {
+            "unit": "bu/ac",
+            "value": 58.0
+          },
+          "planting_date": "2025-05-10",
+          "termination_date": "2025-10-02",
+          "termination_method": "Mechanical harvest; grain"
+        }
+      ],
+      "tillage": [
+        {
+          "date": "2025-10-25",
+          "type": "Medium tillage (5 - 10 in)"
+        }
+      ],
+      "fertilizer": [
+        {
+          "date": "2025-03-30",
+          "method": "Broadcast",
+          "types": [
+            {
+              "type": "Potash",
+              "rate": {
+                "unit": "lbs/ac",
+                "value": 107.06
+              }
+            }
+          ],
+          "inhibitor": false
+        }
+      ]
+    },
+    {
+      "geometry": "POLYGON ((-89.2400006 40.4660004, -89.2352859 40.4660917, -89.2354053 40.4696926, -89.2401203 40.4696013, -89.2400006 40.4660004))",
+      "user_fid": "creek_bottom",
+      "crop": [
+        {
+          "year": 2025,
+          "type": "Alfalfa",
+          "season": "Summer",
+          "planting_date": "2025-04-15",
+          "termination_method": "Mowing"
+        }
+      ],
+      "tillage": [],
+      "fertilizer": []
+    }
+  ]
+}
