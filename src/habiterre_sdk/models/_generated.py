@@ -304,47 +304,56 @@ class ResidueRemovalPercentage(StrEnum):
     FIELD_75_ = ">75%"
 
 
-class CropType1(StrEnum):
+class CropTypeSource(StrEnum):
     F = "F"
     G = "G"
     C = "C"
 
 
-class PlantingDate(StrEnum):
+class PlantingDateSource(StrEnum):
     F = "F"
     G = "G"
     C = "C"
 
 
-class TerminationDate(StrEnum):
+class TerminationDateSource(StrEnum):
     F = "F"
     G = "G"
     C = "C"
 
 
-class Irrigation(StrEnum):
+class IrrigationSource(StrEnum):
     F = "F"
     G = "G"
     C = "C"
 
 
-class Yield1(StrEnum):
+class YieldSource(StrEnum):
     F = "F"
     G = "G"
     C = "C"
 
 
-class DataSource(HabiTerreModel):
-    crop_type: Annotated[CropType1 | None, Field(description="Source for the crop type mapping (F/G/C)")] = None
-    planting_date: Annotated[PlantingDate | None, Field(description="Source for the planting date (F/G/C)")] = None
-    termination_date: Annotated[
-        TerminationDate | None, Field(description="Source for the termination date (F/G/C)")
+class CropDataSource(HabiTerreModel):
+    crop_type: Annotated[
+        CropTypeSource | None, Field(description="Source for the crop type mapping (F/G/C)", title="CropTypeSource")
     ] = None
-    irrigation: Annotated[Irrigation | None, Field(description="Source for the irrigation flag (F/G/C)")] = None
-    yield_: Annotated[Yield1 | None, Field(alias="yield", description="Source for the yield value (F/G/C)")] = None
+    planting_date: Annotated[
+        PlantingDateSource | None, Field(description="Source for the planting date (F/G/C)", title="PlantingDateSource")
+    ] = None
+    termination_date: Annotated[
+        TerminationDateSource | None,
+        Field(description="Source for the termination date (F/G/C)", title="TerminationDateSource"),
+    ] = None
+    irrigation: Annotated[
+        IrrigationSource | None, Field(description="Source for the irrigation flag (F/G/C)", title="IrrigationSource")
+    ] = None
+    yield_: Annotated[
+        YieldSource | None, Field(alias="yield", description="Source for the yield value (F/G/C)", title="YieldSource")
+    ] = None
 
 
-class Crop1Request(HabiTerreModel):
+class CropRequest(HabiTerreModel):
     year: Annotated[
         int,
         Field(
@@ -391,7 +400,7 @@ class Crop1Request(HabiTerreModel):
     ] = None
 
 
-class Crop1Response(HabiTerreModel):
+class CropResponse(HabiTerreModel):
     year: Annotated[
         int,
         Field(
@@ -437,8 +446,11 @@ class Crop1Response(HabiTerreModel):
         Field(description="The percentage of residual removal after termination.", title="ResidueRemovalPercentage"),
     ] = None
     data_source: Annotated[
-        DataSource | None,
-        Field(description="Per-attribute source attribution for this crop record. readOnly, pipeline-computed."),
+        CropDataSource | None,
+        Field(
+            description="Per-attribute source attribution for this crop record. readOnly, pipeline-computed.",
+            title="CropDataSource",
+        ),
     ] = None
 
 
@@ -452,24 +464,25 @@ class TillageType(StrEnum):
     NO_TILLAGE = "No tillage"
 
 
-class DataSource1(StrEnum):
+class TillageDataSource(StrEnum):
     F = "F"
     G = "G"
     C = "C"
 
 
-class Tillage1Request(HabiTerreModel):
+class TillageRequest(HabiTerreModel):
     date: Annotated[date_aliased, Field(description="Tillage date.", examples=["2020-11-05"])]
     type: Annotated[TillageType, Field(description="The type of tillage performed.", title="TillageType")]
 
 
-class Tillage1Response(HabiTerreModel):
+class TillageResponse(HabiTerreModel):
     date: Annotated[date_aliased, Field(description="Tillage date.", examples=["2020-11-05"])]
     type: Annotated[TillageType, Field(description="The type of tillage performed.", title="TillageType")]
     data_source: Annotated[
-        DataSource1 | None,
+        TillageDataSource | None,
         Field(
-            description="Source attribution for this record.\n- `F`: Farmer-provided\n- `G`: Gap-filled by the pipeline\n- `C`: Corrected by the pipeline\n"
+            description="Source attribution for this record.\n- `F`: Farmer-provided\n- `G`: Gap-filled by the pipeline\n- `C`: Corrected by the pipeline\n",
+            title="TillageDataSource",
         ),
     ] = None
 
@@ -507,13 +520,13 @@ class FertilizerType(StrEnum):
     LIME = "Lime"
 
 
-class RateUnit(StrEnum):
+class FertilizerRateUnit(StrEnum):
     LBS_AC = "lbs/ac"
     GAL_AC = "gal/ac"
 
 
 class FertilizerRate(HabiTerreModel):
-    unit: Annotated[RateUnit, Field(description="The unit of rate.", title="RateUnit")]
+    unit: Annotated[FertilizerRateUnit, Field(description="The unit of rate.", title="FertilizerRateUnit")]
     value: Annotated[float, Field(description="The value of rate.", examples=[515], ge=0.0)]
 
 
@@ -543,7 +556,13 @@ class FertilizerProduct(HabiTerreModel):
     k_rate: Annotated[PotassiumRate | None, Field(description="Potassium rate.", title="PotassiumRate")] = None
 
 
-class Fertilizer1Request(HabiTerreModel):
+class FertilizerDataSource(StrEnum):
+    F = "F"
+    G = "G"
+    C = "C"
+
+
+class FertilizerRequest(HabiTerreModel):
     date: Annotated[date_aliased, Field(description="Fertilizer date.", examples=["2020-04-01"])]
     method: Annotated[
         FertilizerMethod, Field(description="The method of fertilizer application.", title="FertilizerMethod")
@@ -568,7 +587,7 @@ class Fertilizer1Request(HabiTerreModel):
     inhibitor: Annotated[bool, Field(description="Indicates the presence of an inhibitor.", examples=[True])]
 
 
-class Fertilizer1Response(HabiTerreModel):
+class FertilizerResponse(HabiTerreModel):
     date: Annotated[date_aliased, Field(description="Fertilizer date.", examples=["2020-04-01"])]
     method: Annotated[
         FertilizerMethod, Field(description="The method of fertilizer application.", title="FertilizerMethod")
@@ -592,9 +611,10 @@ class Fertilizer1Response(HabiTerreModel):
     ]
     inhibitor: Annotated[bool, Field(description="Indicates the presence of an inhibitor.", examples=[True])]
     data_source: Annotated[
-        DataSource1 | None,
+        FertilizerDataSource | None,
         Field(
-            description="Source attribution for this record.\n- `F`: Farmer-provided\n- `G`: Gap-filled by the pipeline\n- `C`: Corrected by the pipeline\n"
+            description="Source attribution for this record.\n- `F`: Farmer-provided\n- `G`: Gap-filled by the pipeline\n- `C`: Corrected by the pipeline\n",
+            title="FertilizerDataSource",
         ),
     ] = None
 
@@ -617,13 +637,13 @@ class AnimalSpecies(StrEnum):
     OTHERS = "Others"
 
 
-class RateUnit1(StrEnum):
+class ManureRateUnit(StrEnum):
     GAL_AC = "gal/ac"
     LBS_AC = "lbs/ac"
 
 
 class ManureRate(HabiTerreModel):
-    unit: Annotated[RateUnit1, Field(description="The unit of the rate.", title="RateUnit")]
+    unit: Annotated[ManureRateUnit, Field(description="The unit of the rate.", title="ManureRateUnit")]
     value: Annotated[float, Field(description="The value of the rate.", examples=[18525], ge=0.0)]
 
 
@@ -642,7 +662,7 @@ class ManurePhosphorusRate(HabiTerreModel):
     value: Annotated[float, Field(description="The value of the phosphorus rate.", examples=[80], ge=0.0)]
 
 
-class Manure1(HabiTerreModel):
+class Manure(HabiTerreModel):
     date: Annotated[date_aliased, Field(description="Manure date.", examples=["2020-07-01"])]
     form: Annotated[ManureForm, Field(description="The form of manure.", title="ManureForm")]
     animal_species: Annotated[
@@ -672,7 +692,7 @@ class BulkDensity(HabiTerreModel):
     value: Annotated[float, Field(description="The value of the bulk_density.", examples=[0.21], gt=0.0)]
 
 
-class SoilSample1(HabiTerreModel):
+class SoilSample(HabiTerreModel):
     date: Annotated[
         date_aliased, Field(description="Date on which the soil samples are taken.", examples=["2020-07-01"])
     ]
@@ -720,14 +740,19 @@ class InterventionFieldRequest(HabiTerreModel):
         int, Field(description="The year of adopting the new practice.", examples=[2020])
     ]
     cps_code: CpsCode | None = None
-    crop: Annotated[list[Crop1Request], Field(description="A list of crop data objects on the field.")]
-    tillage: Annotated[list[Tillage1Request], Field(description="A list of tillage data objects on the field.")]
-    fertilizer: Annotated[
-        list[Fertilizer1Request], Field(description="A list of fertilizer data objects on the field.")
+    crop: Annotated[list[CropRequest], Field(description="A list of crop data objects on the field.", title="CropList")]
+    tillage: Annotated[
+        list[TillageRequest], Field(description="A list of tillage data objects on the field.", title="TillageList")
     ]
-    manure: Annotated[list[Manure1] | None, Field(description="A list of manure data objects on the field.")] = None
+    fertilizer: Annotated[
+        list[FertilizerRequest],
+        Field(description="A list of fertilizer data objects on the field.", title="FertilizerList"),
+    ]
+    manure: Annotated[
+        list[Manure] | None, Field(description="A list of manure data objects on the field.", title="ManureList")
+    ] = None
     soil_samples: Annotated[
-        list[SoilSample1] | None, Field(description="A list of soil data objects on the field.")
+        list[SoilSample] | None, Field(description="A list of soil data objects on the field.", title="SoilSampleList")
     ] = None
 
 
@@ -752,14 +777,21 @@ class InterventionFieldResponse(HabiTerreModel):
         int, Field(description="The year of adopting the new practice.", examples=[2020])
     ]
     cps_code: CpsCode | None = None
-    crop: Annotated[list[Crop1Response], Field(description="A list of crop data objects on the field.")]
-    tillage: Annotated[list[Tillage1Response], Field(description="A list of tillage data objects on the field.")]
-    fertilizer: Annotated[
-        list[Fertilizer1Response], Field(description="A list of fertilizer data objects on the field.")
+    crop: Annotated[
+        list[CropResponse], Field(description="A list of crop data objects on the field.", title="CropList")
     ]
-    manure: Annotated[list[Manure1] | None, Field(description="A list of manure data objects on the field.")] = None
+    tillage: Annotated[
+        list[TillageResponse], Field(description="A list of tillage data objects on the field.", title="TillageList")
+    ]
+    fertilizer: Annotated[
+        list[FertilizerResponse],
+        Field(description="A list of fertilizer data objects on the field.", title="FertilizerList"),
+    ]
+    manure: Annotated[
+        list[Manure] | None, Field(description="A list of manure data objects on the field.", title="ManureList")
+    ] = None
     soil_samples: Annotated[
-        list[SoilSample1] | None, Field(description="A list of soil data objects on the field.")
+        list[SoilSample] | None, Field(description="A list of soil data objects on the field.", title="SoilSampleList")
     ] = None
 
 
@@ -810,14 +842,19 @@ class InventoryFieldRequest(HabiTerreModel):
         int | None, Field(description="The year of adopting the new practice.", examples=[None])
     ] = None
     cps_code: CpsCode | None = None
-    crop: Annotated[list[Crop1Request], Field(description="A list of crop data objects on the field.")]
-    tillage: Annotated[list[Tillage1Request], Field(description="A list of tillage data objects on the field.")]
-    fertilizer: Annotated[
-        list[Fertilizer1Request], Field(description="A list of fertilizer data objects on the field.")
+    crop: Annotated[list[CropRequest], Field(description="A list of crop data objects on the field.", title="CropList")]
+    tillage: Annotated[
+        list[TillageRequest], Field(description="A list of tillage data objects on the field.", title="TillageList")
     ]
-    manure: Annotated[list[Manure1] | None, Field(description="A list of manure data objects on the field.")] = None
+    fertilizer: Annotated[
+        list[FertilizerRequest],
+        Field(description="A list of fertilizer data objects on the field.", title="FertilizerList"),
+    ]
+    manure: Annotated[
+        list[Manure] | None, Field(description="A list of manure data objects on the field.", title="ManureList")
+    ] = None
     soil_samples: Annotated[
-        list[SoilSample1] | None, Field(description="A list of soil data objects on the field.")
+        list[SoilSample] | None, Field(description="A list of soil data objects on the field.", title="SoilSampleList")
     ] = None
 
 
@@ -842,14 +879,21 @@ class InventoryFieldResponse(HabiTerreModel):
         int | None, Field(description="The year of adopting the new practice.", examples=[None])
     ] = None
     cps_code: CpsCode | None = None
-    crop: Annotated[list[Crop1Response], Field(description="A list of crop data objects on the field.")]
-    tillage: Annotated[list[Tillage1Response], Field(description="A list of tillage data objects on the field.")]
-    fertilizer: Annotated[
-        list[Fertilizer1Response], Field(description="A list of fertilizer data objects on the field.")
+    crop: Annotated[
+        list[CropResponse], Field(description="A list of crop data objects on the field.", title="CropList")
     ]
-    manure: Annotated[list[Manure1] | None, Field(description="A list of manure data objects on the field.")] = None
+    tillage: Annotated[
+        list[TillageResponse], Field(description="A list of tillage data objects on the field.", title="TillageList")
+    ]
+    fertilizer: Annotated[
+        list[FertilizerResponse],
+        Field(description="A list of fertilizer data objects on the field.", title="FertilizerList"),
+    ]
+    manure: Annotated[
+        list[Manure] | None, Field(description="A list of manure data objects on the field.", title="ManureList")
+    ] = None
     soil_samples: Annotated[
-        list[SoilSample1] | None, Field(description="A list of soil data objects on the field.")
+        list[SoilSample] | None, Field(description="A list of soil data objects on the field.", title="SoilSampleList")
     ] = None
 
 
@@ -885,6 +929,22 @@ class DryRunResult(HabiTerreModel):
     total_acreage: Annotated[
         float, Field(description="Total area of all field boundaries, in acres.", examples=[79.42])
     ]
+
+
+class Status(StrEnum):
+    ORDER_SUBMITTED = "ORDER_SUBMITTED"
+    ORDER_PROCESSING = "ORDER_PROCESSING"
+    ORDER_FINISHED = "ORDER_FINISHED"
+
+
+class OrderIdAndStatus(HabiTerreModel):
+    order_id: Annotated[UUID | None, Field(description="UUID for the order")] = None
+    status: Annotated[
+        Status | None,
+        Field(
+            description="Status of the order. Once the status is `ORDER_FINISHED`, the user can fetch the crop and carbon data via `GET /reports`"
+        ),
+    ] = None
 
 
 class InterventionOrderResponse(HabiTerreModel):
@@ -924,60 +984,27 @@ class InventoryOrderResponse(HabiTerreModel):
     ] = None
 
 
-class Status(StrEnum):
-    ORDER_SUBMITTED = "ORDER_SUBMITTED"
-    ORDER_PROCESSING = "ORDER_PROCESSING"
-    ORDER_FINISHED = "ORDER_FINISHED"
-
-
-class InterventionOrder(InterventionOrderResponse):
-    order_id: Annotated[UUID | None, Field(description="UUID for the order")] = None
-    status: Annotated[
-        Status | None,
-        Field(
-            description="Status of the order. Once the status is `ORDER_FINISHED`, the user can fetch the crop and carbon data via `GET /reports`"
-        ),
-    ] = None
-
-
-class InventoryOrder(InventoryOrderResponse):
-    order_id: Annotated[UUID | None, Field(description="UUID for the order")] = None
-    status: Annotated[
-        Status | None,
-        Field(
-            description="Status of the order. Once the status is `ORDER_FINISHED`, the user can fetch the crop and carbon data via `GET /reports`"
-        ),
-    ] = None
-
-
-class OrderWithId1(HabiTerreModel):
-    order_id: Annotated[UUID | None, Field(description="UUID for the order")] = None
-    status: Annotated[
-        Status | None,
-        Field(
-            description="Status of the order. Once the status is `ORDER_FINISHED`, the user can fetch the crop and carbon data via `GET /reports`"
-        ),
-    ] = None
-
-
-class OrderWithId2(InterventionOrder, OrderWithId1):
+class InterventionOrder(OrderIdAndStatus, InterventionOrderResponse):
     pass
 
 
-class OrderWithId3(InventoryOrder, OrderWithId1):
+class InventoryOrder(OrderIdAndStatus, InventoryOrderResponse):
     pass
 
 
-class Metadata(HabiTerreModel):
+class ApiMetadata(HabiTerreModel):
     component: Annotated[str | None, Field(examples=["api"])] = None
     version: Annotated[str | None, Field(description="Contains API version information", examples=["v1.0.0"])] = None
 
 
 class OrderFull(HabiTerreModel):
-    data: Annotated[OrderWithId2 | OrderWithId3 | None, Field(description="Contains the order details")] = None
+    data: Annotated[InterventionOrder | InventoryOrder | None, Field(description="Contains the order details")] = None
     metadata: Annotated[
-        Metadata | None,
-        Field(description="An object containing metadata related to the processing of field information"),
+        ApiMetadata | None,
+        Field(
+            description="An object containing metadata related to the processing of field information",
+            title="ApiMetadata",
+        ),
     ] = None
 
 
@@ -1032,7 +1059,15 @@ class ErrorNoSuchOrder(HabiTerreModel):
 
 
 class ErrorOrderAlreadyProcessing(HabiTerreModel):
-    message: Annotated[str | None, Field(description="Conflict", examples=["Request conflict"])] = None
+    message: Annotated[
+        str | None,
+        Field(
+            description="Conflict",
+            examples=[
+                "Order 0b6f3c1e-2a4d-4e8b-9c1a-5d7e8f9a0b1c has status ORDER_FINISHED; only ORDER_SUBMITTED orders can be changed or deleted"
+            ],
+        ),
+    ] = None
 
 
 class ReportBase(HabiTerreModel):
@@ -1150,55 +1185,7 @@ class EcosysYearlyData(HabiTerreModel):
     ] = None
 
 
-class PracticeDatumRequest(HabiTerreModel):
-    subfield_id: Annotated[float | None, Field(description="Subfield identifier.")] = None
-    geometry: Annotated[
-        str | None,
-        Field(
-            description="WKT representation of the field boundary. The geometry type is either Polygon or MultiPolygon.",
-            examples=[
-                "POLYGON((-89.24726711599621 40.46755654139153,-89.25193022313758 40.46749158563945,-89.25198919321441 40.47102820419912,\n-89.24885929937489 40.471054844245025,-89.24739184746409 40.471071959939735,-89.24726711599621 40.46755654139153))\n"
-            ],
-        ),
-    ] = None
-    crop: Annotated[list[Crop1Request] | None, Field(description="A list of crop data objects on the field.")] = None
-    tillage: Annotated[
-        list[Tillage1Request] | None, Field(description="A list of tillage data objects on the field.")
-    ] = None
-    fertilizer: Annotated[
-        list[Fertilizer1Request] | None, Field(description="A list of fertilizer data objects on the field.")
-    ] = None
-    manure: Annotated[list[Manure1] | None, Field(description="A list of manure data objects on the field.")] = None
-
-
-class PracticeDatumResponse(HabiTerreModel):
-    subfield_id: Annotated[float | None, Field(description="Subfield identifier.")] = None
-    geometry: Annotated[
-        str | None,
-        Field(
-            description="WKT representation of the field boundary. The geometry type is either Polygon or MultiPolygon.",
-            examples=[
-                "POLYGON((-89.24726711599621 40.46755654139153,-89.25193022313758 40.46749158563945,-89.25198919321441 40.47102820419912,\n-89.24885929937489 40.471054844245025,-89.24739184746409 40.471071959939735,-89.24726711599621 40.46755654139153))\n"
-            ],
-        ),
-    ] = None
-    crop: Annotated[list[Crop1Response] | None, Field(description="A list of crop data objects on the field.")] = None
-    tillage: Annotated[
-        list[Tillage1Response] | None, Field(description="A list of tillage data objects on the field.")
-    ] = None
-    fertilizer: Annotated[
-        list[Fertilizer1Response] | None, Field(description="A list of fertilizer data objects on the field.")
-    ] = None
-    manure: Annotated[list[Manure1] | None, Field(description="A list of manure data objects on the field.")] = None
-
-
-class EcosysDatum(HabiTerreModel):
-    year: Annotated[int | None, Field(description="Reporting year for GHG data.", examples=[2021])] = None
-    factual: Annotated[EcosysYearlyData | None, Field(description="Factual ghg data.")] = None
-    counterfactual: Annotated[EcosysYearlyData | None, Field(description="Counterfactual ghg data.")] = None
-
-
-class Version(HabiTerreModel):
+class PipelineVersion(HabiTerreModel):
     input_processing_pipeline: Annotated[
         str | None,
         Field(
@@ -1218,9 +1205,71 @@ class Version(HabiTerreModel):
     ] = None
 
 
-class Metadata1(HabiTerreModel):
+class PipelineMetadata(HabiTerreModel):
     component: Annotated[str | None, Field(examples=["pipeline"])] = None
-    version: Annotated[Version | None, Field(description="Contains pipeline version information")] = None
+    version: Annotated[
+        PipelineVersion | None, Field(description="Contains pipeline version information", title="PipelineVersion")
+    ] = None
+
+
+class InterventionPracticeDataRequest(HabiTerreModel):
+    subfield_id: Annotated[float | None, Field(description="Subfield identifier.")] = None
+    geometry: Annotated[
+        str | None,
+        Field(
+            description="WKT representation of the field boundary. The geometry type is either Polygon or MultiPolygon.",
+            examples=[
+                "POLYGON((-89.24726711599621 40.46755654139153,-89.25193022313758 40.46749158563945,-89.25198919321441 40.47102820419912,\n-89.24885929937489 40.471054844245025,-89.24739184746409 40.471071959939735,-89.24726711599621 40.46755654139153))\n"
+            ],
+        ),
+    ] = None
+    crop: Annotated[
+        list[CropRequest] | None, Field(description="A list of crop data objects on the field.", title="CropList")
+    ] = None
+    tillage: Annotated[
+        list[TillageRequest] | None,
+        Field(description="A list of tillage data objects on the field.", title="TillageList"),
+    ] = None
+    fertilizer: Annotated[
+        list[FertilizerRequest] | None,
+        Field(description="A list of fertilizer data objects on the field.", title="FertilizerList"),
+    ] = None
+    manure: Annotated[
+        list[Manure] | None, Field(description="A list of manure data objects on the field.", title="ManureList")
+    ] = None
+
+
+class InterventionPracticeDataResponse(HabiTerreModel):
+    subfield_id: Annotated[float | None, Field(description="Subfield identifier.")] = None
+    geometry: Annotated[
+        str | None,
+        Field(
+            description="WKT representation of the field boundary. The geometry type is either Polygon or MultiPolygon.",
+            examples=[
+                "POLYGON((-89.24726711599621 40.46755654139153,-89.25193022313758 40.46749158563945,-89.25198919321441 40.47102820419912,\n-89.24885929937489 40.471054844245025,-89.24739184746409 40.471071959939735,-89.24726711599621 40.46755654139153))\n"
+            ],
+        ),
+    ] = None
+    crop: Annotated[
+        list[CropResponse] | None, Field(description="A list of crop data objects on the field.", title="CropList")
+    ] = None
+    tillage: Annotated[
+        list[TillageResponse] | None,
+        Field(description="A list of tillage data objects on the field.", title="TillageList"),
+    ] = None
+    fertilizer: Annotated[
+        list[FertilizerResponse] | None,
+        Field(description="A list of fertilizer data objects on the field.", title="FertilizerList"),
+    ] = None
+    manure: Annotated[
+        list[Manure] | None, Field(description="A list of manure data objects on the field.", title="ManureList")
+    ] = None
+
+
+class EcosysDatum(HabiTerreModel):
+    year: Annotated[int | None, Field(description="Reporting year for GHG data.", examples=[2021])] = None
+    factual: Annotated[EcosysYearlyData | None, Field(description="Factual ghg data.")] = None
+    counterfactual: Annotated[EcosysYearlyData | None, Field(description="Counterfactual ghg data.")] = None
 
 
 class InterventionEcosysResponseRequest(HabiTerreModel):
@@ -1242,7 +1291,7 @@ class InterventionEcosysResponseRequest(HabiTerreModel):
         ),
     ] = None
     practice_data: Annotated[
-        list[PracticeDatumRequest] | None, Field(description="Historical and practice change year data")
+        list[InterventionPracticeDataRequest] | None, Field(description="Historical and practice change year data")
     ] = None
     emission_breakdown: Annotated[
         list[EmissionBreakdown] | None,
@@ -1329,10 +1378,7 @@ class InterventionEcosysResponseRequest(HabiTerreModel):
             ],
         ),
     ] = None
-    metadata: Annotated[
-        Metadata1 | None,
-        Field(description="An object containing metadata related to the processing of field information"),
-    ] = None
+    metadata: PipelineMetadata | None = None
 
 
 class InterventionEcosysResponseResponse(HabiTerreModel):
@@ -1354,7 +1400,7 @@ class InterventionEcosysResponseResponse(HabiTerreModel):
         ),
     ] = None
     practice_data: Annotated[
-        list[PracticeDatumResponse] | None, Field(description="Historical and practice change year data")
+        list[InterventionPracticeDataResponse] | None, Field(description="Historical and practice change year data")
     ] = None
     emission_breakdown: Annotated[
         list[EmissionBreakdown] | None,
@@ -1441,13 +1487,10 @@ class InterventionEcosysResponseResponse(HabiTerreModel):
             ],
         ),
     ] = None
-    metadata: Annotated[
-        Metadata1 | None,
-        Field(description="An object containing metadata related to the processing of field information"),
-    ] = None
+    metadata: PipelineMetadata | None = None
 
 
-class PracticeDatum1Request(HabiTerreModel):
+class InventoryPracticeDataRequest(HabiTerreModel):
     subfield_id: Annotated[float | None, Field(description="Subfield identifier.")] = None
     geometry: Annotated[
         str | None,
@@ -1458,17 +1501,23 @@ class PracticeDatum1Request(HabiTerreModel):
             ],
         ),
     ] = None
-    crop: Annotated[list[Crop1Request] | None, Field(description="A list of crop data objects on the field.")] = None
+    crop: Annotated[
+        list[CropRequest] | None, Field(description="A list of crop data objects on the field.", title="CropList")
+    ] = None
     tillage: Annotated[
-        list[Tillage1Request] | None, Field(description="A list of tillage data objects on the field.")
+        list[TillageRequest] | None,
+        Field(description="A list of tillage data objects on the field.", title="TillageList"),
     ] = None
     fertilizer: Annotated[
-        list[Fertilizer1Request] | None, Field(description="A list of fertilizer data objects on the field.")
+        list[FertilizerRequest] | None,
+        Field(description="A list of fertilizer data objects on the field.", title="FertilizerList"),
     ] = None
-    manure: Annotated[list[Manure1] | None, Field(description="A list of manure data objects on the field.")] = None
+    manure: Annotated[
+        list[Manure] | None, Field(description="A list of manure data objects on the field.", title="ManureList")
+    ] = None
 
 
-class PracticeDatum1Response(HabiTerreModel):
+class InventoryPracticeDataResponse(HabiTerreModel):
     subfield_id: Annotated[float | None, Field(description="Subfield identifier.")] = None
     geometry: Annotated[
         str | None,
@@ -1479,19 +1528,20 @@ class PracticeDatum1Response(HabiTerreModel):
             ],
         ),
     ] = None
-    crop: Annotated[list[Crop1Response] | None, Field(description="A list of crop data objects on the field.")] = None
+    crop: Annotated[
+        list[CropResponse] | None, Field(description="A list of crop data objects on the field.", title="CropList")
+    ] = None
     tillage: Annotated[
-        list[Tillage1Response] | None, Field(description="A list of tillage data objects on the field.")
+        list[TillageResponse] | None,
+        Field(description="A list of tillage data objects on the field.", title="TillageList"),
     ] = None
     fertilizer: Annotated[
-        list[Fertilizer1Response] | None, Field(description="A list of fertilizer data objects on the field.")
+        list[FertilizerResponse] | None,
+        Field(description="A list of fertilizer data objects on the field.", title="FertilizerList"),
     ] = None
-    manure: Annotated[list[Manure1] | None, Field(description="A list of manure data objects on the field.")] = None
-
-
-class Metadata2(HabiTerreModel):
-    component: Annotated[str | None, Field(examples=["pipeline"])] = None
-    version: Annotated[Version | None, Field(description="Contains pipeline version information")] = None
+    manure: Annotated[
+        list[Manure] | None, Field(description="A list of manure data objects on the field.", title="ManureList")
+    ] = None
 
 
 class InventoryEcosysResponseRequest(HabiTerreModel):
@@ -1513,7 +1563,7 @@ class InventoryEcosysResponseRequest(HabiTerreModel):
         ),
     ] = None
     practice_data: Annotated[
-        list[PracticeDatum1Request] | None, Field(description="Historical and practice change year data")
+        list[InventoryPracticeDataRequest] | None, Field(description="Historical and practice change year data")
     ] = None
     emission_breakdown: Annotated[
         list[EmissionBreakdown] | None,
@@ -1572,10 +1622,7 @@ class InventoryEcosysResponseRequest(HabiTerreModel):
             ],
         ),
     ] = None
-    metadata: Annotated[
-        Metadata2 | None,
-        Field(description="An object containing metadata related to the processing of field information"),
-    ] = None
+    metadata: PipelineMetadata | None = None
 
 
 class InventoryEcosysResponseResponse(HabiTerreModel):
@@ -1597,7 +1644,7 @@ class InventoryEcosysResponseResponse(HabiTerreModel):
         ),
     ] = None
     practice_data: Annotated[
-        list[PracticeDatum1Response] | None, Field(description="Historical and practice change year data")
+        list[InventoryPracticeDataResponse] | None, Field(description="Historical and practice change year data")
     ] = None
     emission_breakdown: Annotated[
         list[EmissionBreakdown] | None,
@@ -1656,13 +1703,10 @@ class InventoryEcosysResponseResponse(HabiTerreModel):
             ],
         ),
     ] = None
-    metadata: Annotated[
-        Metadata2 | None,
-        Field(description="An object containing metadata related to the processing of field information"),
-    ] = None
+    metadata: PipelineMetadata | None = None
 
 
-class DataRequest(HabiTerreModel):
+class InterventionReportDataRequest(HabiTerreModel):
     project_id: Annotated[UUID | None, Field(description="Project identifier")] = None
     name: Annotated[str | None, Field(description="Order Name.", examples=["My new order"])] = None
     crs: Annotated[
@@ -1685,7 +1729,7 @@ class DataRequest(HabiTerreModel):
     ] = None
 
 
-class DataResponse(HabiTerreModel):
+class InterventionReportDataResponse(HabiTerreModel):
     project_id: Annotated[UUID | None, Field(description="Project identifier")] = None
     name: Annotated[str | None, Field(description="Order Name.", examples=["My new order"])] = None
     crs: Annotated[
@@ -1709,14 +1753,20 @@ class DataResponse(HabiTerreModel):
 
 
 class InterventionReportRequest(HabiTerreModel):
-    data: Annotated[DataRequest | None, Field(description="Contains the ecosys data")] = None
+    data: Annotated[
+        InterventionReportDataRequest | None,
+        Field(description="Contains the ecosys data", title="InterventionReportData"),
+    ] = None
 
 
 class InterventionReportResponse(HabiTerreModel):
-    data: Annotated[DataResponse | None, Field(description="Contains the ecosys data")] = None
+    data: Annotated[
+        InterventionReportDataResponse | None,
+        Field(description="Contains the ecosys data", title="InterventionReportData"),
+    ] = None
 
 
-class Data1Request(HabiTerreModel):
+class InventoryReportDataRequest(HabiTerreModel):
     project_id: Annotated[UUID | None, Field(description="Project identifier")] = None
     name: Annotated[str | None, Field(description="Order Name.", examples=["My new order"])] = None
     crs: Annotated[
@@ -1739,7 +1789,7 @@ class Data1Request(HabiTerreModel):
     ] = None
 
 
-class Data1Response(HabiTerreModel):
+class InventoryReportDataResponse(HabiTerreModel):
     project_id: Annotated[UUID | None, Field(description="Project identifier")] = None
     name: Annotated[str | None, Field(description="Order Name.", examples=["My new order"])] = None
     crs: Annotated[
@@ -1763,11 +1813,15 @@ class Data1Response(HabiTerreModel):
 
 
 class InventoryReportRequest(HabiTerreModel):
-    data: Annotated[Data1Request | None, Field(description="Contains the ecosys data")] = None
+    data: Annotated[
+        InventoryReportDataRequest | None, Field(description="Contains the ecosys data", title="InventoryReportData")
+    ] = None
 
 
 class InventoryReportResponse(HabiTerreModel):
-    data: Annotated[Data1Response | None, Field(description="Contains the ecosys data")] = None
+    data: Annotated[
+        InventoryReportDataResponse | None, Field(description="Contains the ecosys data", title="InventoryReportData")
+    ] = None
 
 
 class EcosysRequest(RootModel[InterventionReportRequest | InventoryReportRequest]):
@@ -1812,7 +1866,7 @@ class CometPlannerData(HabiTerreModel):
     year: Annotated[Year | None, Field(description="CPS year")] = None
 
 
-class Field1(HabiTerreModel):
+class CometPlannerField(HabiTerreModel):
     field_id: Annotated[UUID | None, Field(description="UUID for the field")] = None
     comet_planner_data: Annotated[
         CometPlannerData | None,
@@ -1841,10 +1895,10 @@ class Field1(HabiTerreModel):
     ] = None
 
 
-class Data(HabiTerreModel):
-    fields: Annotated[list[Field1] | None, Field(description="A list of field objects containing ecosys report.")] = (
-        None
-    )
+class CometPlannerReport(HabiTerreModel):
+    fields: Annotated[
+        list[CometPlannerField] | None, Field(description="A list of field objects containing ecosys report.")
+    ] = None
     name: Annotated[str | None, Field(description="Order Name.", examples=["My new order"])] = None
     crs: Annotated[
         str | None,
@@ -1854,27 +1908,27 @@ class Data(HabiTerreModel):
     order_id: Annotated[UUID | None, Field(description="UUID for the order")] = None
 
 
-class Version2(HabiTerreModel):
+class ApiVersion(HabiTerreModel):
     API: Annotated[str | None, Field(examples=["v1.0.0"])] = None
 
 
 class CometPlanner(HabiTerreModel):
-    data: Annotated[Data | None, Field(description="Contains the conservation planning data")] = None
-    version: Annotated[Version2 | None, Field(description="Contains API version information")] = None
+    data: Annotated[
+        CometPlannerReport | None,
+        Field(description="Contains the conservation planning data", title="CometPlannerReport"),
+    ] = None
+    version: Annotated[ApiVersion | None, Field(description="Contains API version information", title="ApiVersion")] = (
+        None
+    )
 
 
-class Data3(HabiTerreModel):
+class FieldBoundary(HabiTerreModel):
     field_boundaries: Annotated[
-        str | None,
+        str,
         Field(
             description="WKT representation of the field boundary. The geometry type is either Polygon or MultiPolygon.",
             examples=[
                 "POLYGON((-89.24726711599621 40.46755654139153,-89.25193022313758 40.46749158563945,-89.25198919321441 40.47102820419912,\n-89.24885929937489 40.471054844245025,-89.24739184746409 40.471071959939735,-89.24726711599621 40.46755654139153))\n"
             ],
         ),
-    ] = None
-
-
-class FieldBoundary(HabiTerreModel):
-    data: Annotated[Data3 | None, Field(description="Contains the field boundaries data")] = None
-    version: Annotated[Version2 | None, Field(description="Contains API version information")] = None
+    ]

@@ -21,10 +21,10 @@ from habiterre_sdk.models import (
     FertilizerMethod,
     FertilizerProduct,
     FertilizerRate,
+    FertilizerRateUnit,
     FertilizerType,
     InventoryField,
     InventoryOrder,
-    RateUnit,
     Season,
     TerminationMethod,
     Tillage,
@@ -49,8 +49,8 @@ PRODUCTS = {"uan 32": FertilizerType.UAN_32, "potash": FertilizerType.POTASH}
 METHODS = {"broadcast": FertilizerMethod.BROADCAST}
 YIELD_UNITS = {"bu/a": YieldUnit.BU_AC, "bu/ac": YieldUnit.BU_AC}
 RATE_CONVERSIONS = {
-    "L/ha": (liters_per_ha_to_gal_per_ac, RateUnit.GAL_AC),
-    "kg/ha": (kg_per_ha_to_lbs_per_ac, RateUnit.LBS_AC),
+    "L/ha": (liters_per_ha_to_gal_per_ac, FertilizerRateUnit.GAL_AC),
+    "kg/ha": (kg_per_ha_to_lbs_per_ac, FertilizerRateUnit.LBS_AC),
 }
 
 

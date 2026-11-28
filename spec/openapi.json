@@ -3,7 +3,7 @@
   "info": {
     "version": "1.0.0",
     "title": "HabiTerre API",
-    "description": "# Introduction\nThe HabiTerre API enables access to full net-GHG calculation including both baseline & historical calculations​ and scenario forecasting.\n\nNew here? Start with [Get started](#tag/Get-started). Using an AI coding assistant? Point it at [/llms.txt](/llms.txt) and see [Using AI tools](#tag/Using-AI-tools).\n\n# Authentication\nHabiTerre API uses OAuth2 access tokens for authentication, which are required to access all the resource endpoints.  Users can get access to data while protecting their account credentials.  OAuth2 is also a safer and more secure way to provide users access to their data.\n<!-- ReDoc-Inject: <security-definitions> -->\n",
+    "description": "# Introduction\nThe HabiTerre API enables access to full net-GHG calculation including both baseline & historical calculations​ and scenario forecasting.\n\n**New here? Start with [Get started](#tag/Get-started)**: what HabiTerre sets up for you, how to authenticate, and how to send your first order. Using an AI coding assistant? Point it at [/llms.txt](/llms.txt) and see [Using AI tools](#tag/Using-AI-tools).\n\n# Authentication\nEvery request needs an OAuth2 access token from the client-credentials grant. See [Get started](#tag/Get-started) for the steps and a working example.\n<!-- ReDoc-Inject: <security-definitions> -->\n",
     "x-logo": {
       "url": "habiterre-logo.png",
       "altText": "HabiTerre"
@@ -24,7 +24,7 @@
     {
       "name": "Get started",
       "x-traitTag": true,
-      "description": "Everything you need to send your first order. Base URL: `https://api.habiterre.com`.\n\n## How it works\n\n1. **Build** an order: your project ID plus a list of fields, each with a boundary and its crop, tillage, fertilizer and (optionally) manure history.\n2. **Validate** it with a dry run: `POST /orders?dry_run=true`. Nothing is created and no quota is used.\n3. **Submit** it: `POST /orders`. You get back an `order_id`.\n4. **Wait** until `GET /orders/{id}` reports `status: ORDER_FINISHED`.\n5. **Fetch reports**: `GET /reports/ecosys/{order_id}` and `GET /reports/comet-planner/{order_id}`.\n\nYour HabiTerre contact gives you a `client_id`, a `client_secret` and a `project_id`. The project decides whether you send **Inventory** orders (one project year) or **Intervention** orders (a practice change year plus three prior years). See [Intervention orders](#tag/Intervention-orders).\n\n## Authenticate\n\nRequest a token with the OAuth2 client-credentials grant. Tokens are valid for 60 minutes.\n\n```bash\ncurl -X POST https://api.habiterre.com/oauth2/token \\\n  -d grant_type=client_credentials \\\n  -d client_id=\"$HABITERRE_CLIENT_ID\" \\\n  -d client_secret=\"$HABITERRE_CLIENT_SECRET\"\n```\n\nSend the returned `access_token` on every request as `Authorization: Bearer <access_token>`.\n\n<div class=\"callout-warning\">\n\n⚠️ **Watch out:** keep credentials in environment variables or a secrets manager. Never paste them into code, prompts or chat.\n\n</div>\n\n## Use the Python SDK (recommended)\n\nThe [HabiTerre Python SDK](https://github.com/HabiTerre/habiterre-python-sdk) (Python 3.11+) handles tokens, gives you typed models for every field and allowed value, and validates before anything is sent.\n\n```bash\npip install \"habiterre-sdk[geo] @ git+https://github.com/HabiTerre/habiterre-python-sdk@v0.1.0\"\nexport HABITERRE_CLIENT_ID=...\nexport HABITERRE_CLIENT_SECRET=...\n```\n\n```python\nfrom habiterre_sdk import Client\n\nwith Client() as client:  # reads the two environment variables\n    result = client.validate_order(order)  # dry run\n```\n\n> 💡 **Ask your AI assistant**\n>\n> \"Install habiterre-sdk following the HabiTerre Get started guide, read my credentials from HABITERRE_CLIENT_ID and HABITERRE_CLIENT_SECRET, and run a dry run with one sample field to confirm the setup works.\"\n\nNot using Python? Every endpoint below has curl, JavaScript and Python samples, and the full spec is at [/openapi.json](/openapi.json).\n"
+      "description": "Everything you need to send your first order. Base URL: `https://api.habiterre.com`.\n\n## How it works\n\n1. **Build** an order: your project ID plus a list of fields, each with a boundary and its crop, tillage, fertilizer and (optionally) manure history.\n2. **Validate** it with a dry run: `POST /orders?dry_run=true`. Nothing is created and no quota is used.\n3. **Submit** it: `POST /orders`. You get back an `order_id`.\n4. **Wait** until `GET /orders/{id}` reports `status: ORDER_FINISHED`.\n5. **Fetch reports**: `GET /reports/ecosys/{order_id}` and `GET /reports/comet-planner/{order_id}`.\n\n## Your project\n\nBefore you send data, HabiTerre sets up your account and one or more projects with the details agreed during onboarding.\n\n**What we need from you:** a technical contact email, ideally for the person who will send data. It owns your API account, your projects are assigned to it, and it receives an email confirmation for each submitted order.\n\n**What you receive:**\n\n| You receive | What it is for |\n|---|---|\n| `client_id` and `client_secret` | API credentials for your organization; exchange them for a token (see below). One pair covers all your projects |\n| A `project_id` for each project | Goes in every order and in the `project_id` header for field boundary lookups |\n| A summary for each project | The project settings below, so you know what your orders must look like |\n\nEach project has its own settings:\n\n| Project setting | How it affects your orders |\n|---|---|\n| **Type**: Inventory or Intervention | Inventory: every field is reported for the project year. Intervention: each field has its own `year_of_practice_change` plus three prior years. See [Intervention orders](#tag/Intervention-orders) |\n| **Project year** (Inventory) | The year your crop, tillage and fertilizer records must cover |\n| **Baseline year(s)** | The reference year(s) agreed for your project. For your records; not sent in orders |\n| **Country**: United States or Canada | Every field must be inside this country. Fields elsewhere are rejected |\n| **Quotas** | Limits on how many fields and acres you can submit. See [Quotas](#tag/Get-started/Quotas) below |\n\nKeep each project summary next to your credentials: it answers most \"why was this rejected?\" questions before you contact support. If a setting looks wrong, ask your HabiTerre contact to change it before submitting orders.\n\n## Quotas\n\nEach project can limit how many fields and acres you submit. Your project summary lists the ones that apply; a limit that isn't listed is unlimited.\n\n| Quota | What counts | Used when | Given back when |\n|---|---|---|---|\n| **Fields** | Fields in your submitted orders | You submit an order (`POST /orders`): one per field | You delete an order before it starts processing |\n| **Acres** | Total area of the field boundaries in your submitted orders. HabiTerre calculates the area from each field's `geometry`, so the acres you report elsewhere don't count | You submit an order: the sum of its field areas | You delete an order before it starts processing |\n\n- **Orders are checked as a whole.** If an order's fields or acres would go over a limit, the whole order is rejected with `429` and nothing is created. Split it into smaller orders, or ask your HabiTerre contact for more quota.\n- **Field and acre limits apply to the whole project**, and some projects also set a limit per API account. The `429` message says which limit was reached.\n- **Updating an order** (`PUT /orders/{id}`) gives back the old order's fields and acres, then uses the new ones.\n- **Check usage before submitting.** A dry run returns `field_count` and `total_acreage`, exactly what the real submission will use. Dry runs don't use quota, but they also don't check how much you have left.\n\n## Authenticate\n\nRequest a token with the OAuth2 client-credentials grant. Tokens are valid for 60 minutes.\n\n```bash\ncurl -X POST https://api.habiterre.com/oauth2/token \\\n  -d grant_type=client_credentials \\\n  -d client_id=\"$HABITERRE_CLIENT_ID\" \\\n  -d client_secret=\"$HABITERRE_CLIENT_SECRET\"\n```\n\nSend the returned `access_token` on every request as `Authorization: Bearer <access_token>`.\n\n<div class=\"callout-warning\">\n\n⚠️ **Watch out:** keep credentials in environment variables or a secrets manager. Never paste them into code, prompts or chat.\n\n</div>\n\n## Use the Python SDK (recommended)\n\nThe [HabiTerre Python SDK](https://github.com/HabiTerre/habiterre-python-sdk) (Python 3.11+) handles tokens, gives you typed models for every field and allowed value, and validates before anything is sent.\n\n```bash\npip install \"habiterre-sdk[geo] @ git+https://github.com/HabiTerre/habiterre-python-sdk@v0.1.0\"\nexport HABITERRE_CLIENT_ID=...\nexport HABITERRE_CLIENT_SECRET=...\n```\n\n```python\nfrom habiterre_sdk import Client\n\nwith Client() as client:  # reads the two environment variables\n    result = client.validate_order(order)  # dry run\n```\n\n> 💡 **Ask your AI assistant**\n>\n> \"Install habiterre-sdk following the HabiTerre Get started guide, read my credentials from HABITERRE_CLIENT_ID and HABITERRE_CLIENT_SECRET, and run a dry run with one sample field to confirm the setup works.\"\n\nNot using Python? Every endpoint below has curl, JavaScript and Python samples, and the full spec is at [/openapi.json](/openapi.json).\n"
     },
     {
       "name": "Build an order",
@@ -44,7 +44,7 @@
     {
       "name": "Validate and submit",
       "x-traitTag": true,
-      "description": "Always check an order with a dry run before submitting it.\n\n## Dry run\n\n`POST /orders?dry_run=true` runs every check a real submission runs, but creates nothing and uses no quota.\n\n```json\n{\"valid\": true, \"field_count\": 120, \"total_acreage\": 9483.17}\n```\n\nCheck that `field_count` and `total_acreage` match what you expect before you submit.\n\n## Reading errors\n\nAn invalid order returns `400` with a `message` keyed by the path to each problem: list positions are numbers, starting at 0.\n\n```json\n{\"message\": \"{'fields': {3: {'crop': {0: {'type': ['Must be one of: Alfalfa, Barley, ...']}}}}}\"}\n```\n\nThis means: the 4th field, its 1st crop, `type` is not an accepted value. Fix only what the message names, then dry-run again.\n\nRange errors give the accepted range, for example `Invalid yield range for Corn with a termination method of Mechanical harvest; grain, must be in range [0, 600] bu/ac`. If your value really is outside the range, check the unit before changing the number.\n\n| Status | Meaning |\n|---|---|\n| 400 | Order is invalid; see `message` |\n| 401 / 403 | Missing or expired token, or no access to this project |\n| 409 | Order is already processing, so it can no longer be updated or deleted |\n| 429 | Quota or rate limit reached |\n\n## Submit\n\n<div class=\"callout-warning\">\n\n⚠️ **Watch out:** a request without `dry_run=true` creates the order and uses your quota. Only send it after the dry run passes.\n\n</div>\n\nWhen the dry run passes, send the same body without `dry_run`. The response is `{\"data\": {...}, \"metadata\": {...}}`; `data` holds the `order_id` and the `field_id` assigned to each of your `user_fid`s. Large datasets: split into orders of at most 1000 fields (`chunk_fields` in the SDK).\n\n```python\nresult = client.validate_order(order)\nsubmitted = client.create_order(order)\n```\n\n> 💡 **Ask your AI assistant**\n>\n> \"Please validate the order JSON with a dry run. If it fails, fix only the fields named in the error and validate again. When it passes, show me the field count and total acreage and wait for my OK before sending the real POST request.\"\n"
+      "description": "Always check an order with a dry run before submitting it.\n\n## Dry run\n\n`POST /orders?dry_run=true` runs every check a real submission runs, but creates nothing and uses no quota.\n\n```json\n{\"valid\": true, \"field_count\": 120, \"total_acreage\": 9483.17}\n```\n\nCheck that `field_count` and `total_acreage` match what you expect before you submit.\n\n## Reading errors\n\nAn invalid order returns `400` with a `message` keyed by the path to each problem: list positions are numbers, starting at 0.\n\n```json\n{\"message\": \"{'fields': {3: {'crop': {0: {'type': ['Must be one of: Alfalfa, Barley, ...']}}}}}\"}\n```\n\nThis means: the 4th field, its 1st crop, `type` is not an accepted value. Fix only what the message names, then dry-run again.\n\nRange errors give the accepted range, for example `Invalid yield range for Corn with a termination method of Mechanical harvest; grain, must be in range [0, 600] bu/ac`. If your value really is outside the range, check the unit before changing the number.\n\n| Status | Meaning |\n|---|---|\n| 400 | Order is invalid; see `message` |\n| 401 / 403 | Missing or expired token, or no access to this project |\n| 409 | Order is processing or finished, so it can no longer be updated or deleted. Only `ORDER_SUBMITTED` orders can be changed |\n| 429 | Quota or rate limit reached |\n\n## Submit\n\n<div class=\"callout-warning\">\n\n⚠️ **Watch out:** a request without `dry_run=true` creates the order and uses your quota. Only send it after the dry run passes.\n\n</div>\n\nWhen the dry run passes, send the same body without `dry_run`. The response is `{\"data\": {...}, \"metadata\": {...}}`; `data` holds the `order_id` and the `field_id` assigned to each of your `user_fid`s. Large datasets: split into orders of at most 1000 fields (`chunk_fields` in the SDK).\n\n```python\nresult = client.validate_order(order)\nsubmitted = client.create_order(order)\n```\n\n> 💡 **Ask your AI assistant**\n>\n> \"Please validate the order JSON with a dry run. If it fails, fix only the fields named in the error and validate again. When it passes, show me the field count and total acreage and wait for my OK before sending the real POST request.\"\n"
     },
     {
       "name": "Fetch reports",
@@ -278,7 +278,7 @@
           "Orders"
         ],
         "operationId": "DeleteOrder",
-        "description": "Delete an order. An order can only be deleted when its status is still `ORDER_SUBMITTED`.\n",
+        "description": "Delete an order and return its quota. An order can only be deleted while its status is still `ORDER_SUBMITTED`.\nOnce processing starts, model runs have been done for it, so `ORDER_PROCESSING` and `ORDER_FINISHED` orders return `409`.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/OrderId"
@@ -785,6 +785,7 @@
         ]
       },
       "Crop": {
+        "title": "CropList",
         "type": "array",
         "items": {
           "title": "Crop",
@@ -956,11 +957,13 @@
               ]
             },
             "data_source": {
+              "title": "CropDataSource",
               "description": "Per-attribute source attribution for this crop record. readOnly, pipeline-computed.",
               "type": "object",
               "readOnly": true,
               "properties": {
                 "crop_type": {
+                  "title": "CropTypeSource",
                   "description": "Source for the crop type mapping (F/G/C)",
                   "type": "string",
                   "enum": [
@@ -970,6 +973,7 @@
                   ]
                 },
                 "planting_date": {
+                  "title": "PlantingDateSource",
                   "description": "Source for the planting date (F/G/C)",
                   "type": "string",
                   "enum": [
@@ -979,6 +983,7 @@
                   ]
                 },
                 "termination_date": {
+                  "title": "TerminationDateSource",
                   "description": "Source for the termination date (F/G/C)",
                   "type": "string",
                   "enum": [
@@ -988,6 +993,7 @@
                   ]
                 },
                 "irrigation": {
+                  "title": "IrrigationSource",
                   "description": "Source for the irrigation flag (F/G/C)",
                   "type": "string",
                   "enum": [
@@ -997,6 +1003,7 @@
                   ]
                 },
                 "yield": {
+                  "title": "YieldSource",
                   "description": "Source for the yield value (F/G/C)",
                   "type": "string",
                   "enum": [
@@ -1011,6 +1018,7 @@
         }
       },
       "Tillage": {
+        "title": "TillageList",
         "type": "array",
         "items": {
           "title": "Tillage",
@@ -1041,6 +1049,7 @@
               ]
             },
             "data_source": {
+              "title": "TillageDataSource",
               "description": "Source attribution for this record.\n- `F`: Farmer-provided\n- `G`: Gap-filled by the pipeline\n- `C`: Corrected by the pipeline\n",
               "type": "string",
               "readOnly": true,
@@ -1054,6 +1063,7 @@
         }
       },
       "Fertilizer": {
+        "title": "FertilizerList",
         "type": "array",
         "items": {
           "title": "Fertilizer",
@@ -1155,7 +1165,7 @@
                     ],
                     "properties": {
                       "unit": {
-                        "title": "RateUnit",
+                        "title": "FertilizerRateUnit",
                         "description": "The unit of rate.",
                         "type": "string",
                         "enum": [
@@ -1256,6 +1266,7 @@
               "example": true
             },
             "data_source": {
+              "title": "FertilizerDataSource",
               "description": "Source attribution for this record.\n- `F`: Farmer-provided\n- `G`: Gap-filled by the pipeline\n- `C`: Corrected by the pipeline\n",
               "type": "string",
               "readOnly": true,
@@ -1269,6 +1280,7 @@
         }
       },
       "Manure": {
+        "title": "ManureList",
         "type": "array",
         "items": {
           "title": "Manure",
@@ -1322,7 +1334,7 @@
               ],
               "properties": {
                 "unit": {
-                  "title": "RateUnit",
+                  "title": "ManureRateUnit",
                   "description": "The unit of the rate.",
                   "type": "string",
                   "enum": [
@@ -1417,6 +1429,7 @@
         }
       },
       "SoilSample": {
+        "title": "SoilSampleList",
         "type": "array",
         "items": {
           "title": "SoilSample",
@@ -1651,6 +1664,26 @@
           }
         }
       },
+      "OrderIdAndStatus": {
+        "title": "OrderIdAndStatus",
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "description": "UUID for the order",
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "description": "Status of the order. Once the status is `ORDER_FINISHED`, the user can fetch the crop and carbon data via `GET /reports`",
+            "type": "string",
+            "enum": [
+              "ORDER_SUBMITTED",
+              "ORDER_PROCESSING",
+              "ORDER_FINISHED"
+            ]
+          }
+        }
+      },
       "InterventionOrderResponse": {
         "description": "A representation of an order.",
         "type": "object",
@@ -1739,40 +1772,26 @@
       "OrderWithId": {
         "description": "A representation of an order",
         "type": "object",
-        "allOf": [
+        "oneOf": [
           {
-            "properties": {
-              "order_id": {
-                "description": "UUID for the order",
-                "type": "string",
-                "format": "uuid"
+            "title": "Intervention Order",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderIdAndStatus"
               },
-              "status": {
-                "description": "Status of the order. Once the status is `ORDER_FINISHED`, the user can fetch the crop and carbon data via `GET /reports`",
-                "type": "string",
-                "enum": [
-                  "ORDER_SUBMITTED",
-                  "ORDER_PROCESSING",
-                  "ORDER_FINISHED"
-                ]
+              {
+                "$ref": "#/components/schemas/InterventionOrderResponse"
               }
-            },
-            "oneOf": [
+            ]
+          },
+          {
+            "title": "Inventory Order",
+            "allOf": [
               {
-                "title": "Intervention Order",
-                "allOf": [
-                  {
-                    "$ref": "#/components/schemas/InterventionOrderResponse"
-                  }
-                ]
+                "$ref": "#/components/schemas/OrderIdAndStatus"
               },
               {
-                "title": "Inventory Order",
-                "allOf": [
-                  {
-                    "$ref": "#/components/schemas/InventoryOrderResponse"
-                  }
-                ]
+                "$ref": "#/components/schemas/InventoryOrderResponse"
               }
             ]
           }
@@ -1787,6 +1806,7 @@
             "$ref": "#/components/schemas/OrderWithId"
           },
           "metadata": {
+            "title": "ApiMetadata",
             "type": "object",
             "description": "An object containing metadata related to the processing of field information",
             "properties": {
@@ -1870,7 +1890,7 @@
           "message": {
             "description": "Conflict",
             "type": "string",
-            "example": "Request conflict"
+            "example": "Order 0b6f3c1e-2a4d-4e8b-9c1a-5d7e8f9a0b1c has status ORDER_FINISHED; only ORDER_SUBMITTED orders can be changed or deleted"
           }
         }
       },
@@ -2213,6 +2233,39 @@
           }
         }
       },
+      "PipelineMetadata": {
+        "title": "PipelineMetadata",
+        "type": "object",
+        "description": "An object containing metadata related to the processing of field information",
+        "properties": {
+          "component": {
+            "type": "string",
+            "example": "pipeline"
+          },
+          "version": {
+            "title": "PipelineVersion",
+            "type": "object",
+            "description": "Contains pipeline version information",
+            "properties": {
+              "input_processing_pipeline": {
+                "type": "string",
+                "description": "Habiterre input processing pipeline version",
+                "example": "442fbb65e8a70bc7d6795f93436e0eb16928ba3e282a579b0ea27eb8376c1369"
+              },
+              "modeling_pipeline": {
+                "type": "string",
+                "description": "Habiterre modelling pipeline version",
+                "example": "ec70f4e022a56dc9f4908cd59c4400cc622e399593e19a04e886ab99ce9d0127"
+              },
+              "ecosys_ht": {
+                "type": "string",
+                "description": "Habiterre ecosys model version",
+                "example": "Ecosys_HT v1.0"
+              }
+            }
+          }
+        }
+      },
       "InterventionEcosysResponse": {
         "description": "Ecosys report response for Intervention project orders.",
         "type": "object",
@@ -2230,6 +2283,7 @@
             "description": "Historical and practice change year data",
             "type": "array",
             "items": {
+              "title": "InterventionPracticeData",
               "type": "object",
               "properties": {
                 "subfield_id": {
@@ -2426,35 +2480,7 @@
             ]
           },
           "metadata": {
-            "type": "object",
-            "description": "An object containing metadata related to the processing of field information",
-            "properties": {
-              "component": {
-                "type": "string",
-                "example": "pipeline"
-              },
-              "version": {
-                "type": "object",
-                "description": "Contains pipeline version information",
-                "properties": {
-                  "input_processing_pipeline": {
-                    "type": "string",
-                    "description": "Habiterre input processing pipeline version",
-                    "example": "442fbb65e8a70bc7d6795f93436e0eb16928ba3e282a579b0ea27eb8376c1369"
-                  },
-                  "modeling_pipeline": {
-                    "type": "string",
-                    "description": "Habiterre modelling pipeline version",
-                    "example": "ec70f4e022a56dc9f4908cd59c4400cc622e399593e19a04e886ab99ce9d0127"
-                  },
-                  "ecosys_ht": {
-                    "type": "string",
-                    "description": "Habiterre ecosys model version",
-                    "example": "Ecosys_HT v1.0"
-                  }
-                }
-              }
-            }
+            "$ref": "#/components/schemas/PipelineMetadata"
           }
         }
       },
@@ -2475,6 +2501,7 @@
             "description": "Historical and practice change year data",
             "type": "array",
             "items": {
+              "title": "InventoryPracticeData",
               "type": "object",
               "properties": {
                 "subfield_id": {
@@ -2566,35 +2593,7 @@
             ]
           },
           "metadata": {
-            "type": "object",
-            "description": "An object containing metadata related to the processing of field information",
-            "properties": {
-              "component": {
-                "type": "string",
-                "example": "pipeline"
-              },
-              "version": {
-                "type": "object",
-                "description": "Contains pipeline version information",
-                "properties": {
-                  "input_processing_pipeline": {
-                    "type": "string",
-                    "description": "Habiterre input processing pipeline version",
-                    "example": "442fbb65e8a70bc7d6795f93436e0eb16928ba3e282a579b0ea27eb8376c1369"
-                  },
-                  "modeling_pipeline": {
-                    "type": "string",
-                    "description": "Habiterre modelling pipeline version",
-                    "example": "ec70f4e022a56dc9f4908cd59c4400cc622e399593e19a04e886ab99ce9d0127"
-                  },
-                  "ecosys_ht": {
-                    "type": "string",
-                    "description": "Habiterre ecosys model version",
-                    "example": "Ecosys_HT v1.0"
-                  }
-                }
-              }
-            }
+            "$ref": "#/components/schemas/PipelineMetadata"
           }
         }
       },
@@ -2607,6 +2606,7 @@
             "type": "object",
             "properties": {
               "data": {
+                "title": "InterventionReportData",
                 "type": "object",
                 "description": "Contains the ecosys data",
                 "allOf": [
@@ -2639,6 +2639,7 @@
             "type": "object",
             "properties": {
               "data": {
+                "title": "InventoryReportData",
                 "type": "object",
                 "description": "Contains the ecosys data",
                 "allOf": [
@@ -2733,6 +2734,7 @@
         "type": "object",
         "properties": {
           "data": {
+            "title": "CometPlannerReport",
             "type": "object",
             "description": "Contains the conservation planning data",
             "allOf": [
@@ -2747,6 +2749,7 @@
                     "description": "A list of field objects containing ecosys report.",
                     "type": "array",
                     "items": {
+                      "title": "CometPlannerField",
                       "type": "object",
                       "properties": {
                         "field_id": {
@@ -2797,6 +2800,7 @@
             ]
           },
           "version": {
+            "title": "ApiVersion",
             "type": "object",
             "description": "Contains API version information",
             "properties": {
@@ -2810,25 +2814,12 @@
       },
       "FieldBoundary": {
         "type": "object",
+        "required": [
+          "field_boundaries"
+        ],
         "properties": {
-          "data": {
-            "type": "object",
-            "description": "Contains the field boundaries data",
-            "properties": {
-              "field_boundaries": {
-                "$ref": "#/components/schemas/Geometry"
-              }
-            }
-          },
-          "version": {
-            "type": "object",
-            "description": "Contains API version information",
-            "properties": {
-              "API": {
-                "type": "string",
-                "example": "v1.0.0"
-              }
-            }
+          "field_boundaries": {
+            "$ref": "#/components/schemas/Geometry"
           }
         }
       }
@@ -2865,7 +2856,7 @@
         }
       },
       "QuotaLimitExceeded": {
-        "description": "Quota limit exceeded",
+        "description": "A project quota is used up. The message says which limit was reached. See [Quotas](#tag/Get-started/Quotas)",
         "content": {
           "application/json": {
             "schema": {
@@ -2885,7 +2876,7 @@
         }
       },
       "OrderAlreadyProcessing": {
-        "description": "Order is already being processed",
+        "description": "The order is no longer `ORDER_SUBMITTED` (it is processing or finished), so it cannot be updated or deleted",
         "content": {
           "application/json": {
             "schema": {

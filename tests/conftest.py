@@ -8,10 +8,10 @@ from habiterre_sdk.models import (
     FertilizerMethod,
     FertilizerProduct,
     FertilizerRate,
+    FertilizerRateUnit,
     FertilizerType,
     InventoryField,
     InventoryOrder,
-    RateUnit,
     Season,
     TerminationMethod,
     Tillage,
@@ -56,7 +56,7 @@ def inventory_order() -> InventoryOrder:
                             types=[
                                 FertilizerProduct(
                                     type=FertilizerType.UREA,
-                                    rate=FertilizerRate(unit=RateUnit.LBS_AC, value=150),
+                                    rate=FertilizerRate(unit=FertilizerRateUnit.LBS_AC, value=150),
                                 )
                             ],
                         )
