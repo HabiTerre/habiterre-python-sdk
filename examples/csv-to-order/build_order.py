@@ -37,7 +37,7 @@ HERE = Path(__file__).parent
 SOURCE_CRS = "EPSG:32616"
 EXAMPLE_PROJECT_ID = "00000000-0000-0000-0000-000000000000"
 
-# Mappings confirmed with the grower. Anything not listed here stops the script instead of being guessed.
+# Mappings a person reviewed and approved. Anything not listed here stops the script instead of being guessed.
 CROPS = {"corn": CropType.CORN, "soy beans": CropType.SOYBEANS, "alfafa": CropType.ALFALFA}
 TERMINATION = {
     CropType.CORN: TerminationMethod.MECHANICAL_HARVEST__GRAIN,
