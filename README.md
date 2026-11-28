@@ -17,6 +17,8 @@ pip install "habiterre-sdk[geo] @ git+https://github.com/HabiTerre/habiterre-pyt
 
 ## Quickstart
 
+Your HabiTerre contact sends you a `client_id`, a `client_secret`, a `project_id` and a summary of your project settings (type, project year, country, quotas). See [Your project](https://developers.habiterre.com/#tag/Get-started) for what each setting means for your orders.
+
 Set your credentials as environment variables (never hard-code them):
 
 ```bash
