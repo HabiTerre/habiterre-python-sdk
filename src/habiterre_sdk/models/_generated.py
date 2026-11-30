@@ -984,11 +984,11 @@ class InventoryOrderResponse(HabiTerreModel):
     ] = None
 
 
-class InterventionOrder(OrderIdAndStatus, InterventionOrderResponse):
+class InterventionOrderWithId(OrderIdAndStatus, InterventionOrderResponse):
     pass
 
 
-class InventoryOrder(OrderIdAndStatus, InventoryOrderResponse):
+class InventoryOrderWithId(OrderIdAndStatus, InventoryOrderResponse):
     pass
 
 
@@ -998,7 +998,9 @@ class ApiMetadata(HabiTerreModel):
 
 
 class OrderFull(HabiTerreModel):
-    data: Annotated[InterventionOrder | InventoryOrder | None, Field(description="Contains the order details")] = None
+    data: Annotated[
+        InterventionOrderWithId | InventoryOrderWithId | None, Field(description="Contains the order details")
+    ] = None
     metadata: Annotated[
         ApiMetadata | None,
         Field(
