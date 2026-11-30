@@ -8,7 +8,8 @@ class _ResponseModel(BaseModel):
 
 
 class SubmittedField(_ResponseModel):
-    field_id: str
+    """One field on a submitted order. Match it by the user_fid you sent."""
+
     user_fid: str | None = None
     year_of_practice_change: int | None = None
 

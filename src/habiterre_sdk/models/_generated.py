@@ -473,11 +473,27 @@ class TillageDataSource(StrEnum):
 class TillageRequest(HabiTerreModel):
     date: Annotated[date_aliased, Field(description="Tillage date.", examples=["2020-11-05"])]
     type: Annotated[TillageType, Field(description="The type of tillage performed.", title="TillageType")]
+    raw_type: Annotated[
+        str | None,
+        Field(
+            description="The client's original tillage name. Stored for reference. It does not select the tillage type.",
+            examples=["Minimal Tillage"],
+            max_length=255,
+        ),
+    ] = None
 
 
 class TillageResponse(HabiTerreModel):
     date: Annotated[date_aliased, Field(description="Tillage date.", examples=["2020-11-05"])]
     type: Annotated[TillageType, Field(description="The type of tillage performed.", title="TillageType")]
+    raw_type: Annotated[
+        str | None,
+        Field(
+            description="The client's original tillage name. Stored for reference. It does not select the tillage type.",
+            examples=["Minimal Tillage"],
+            max_length=255,
+        ),
+    ] = None
     data_source: Annotated[
         TillageDataSource | None,
         Field(
@@ -550,10 +566,24 @@ class FertilizerProduct(HabiTerreModel):
         FertilizerType,
         Field(description="The type of fertilizer.", examples=["Custom Blend (liquid)"], title="FertilizerType"),
     ]
-    rate: Annotated[FertilizerRate, Field(description="Fertilizer rate.", title="FertilizerRate")]
+    rate: Annotated[
+        FertilizerRate,
+        Field(
+            description="Product rate. Required for every named fertilizer type, in gal/ac for liquids and lbs/ac for solids. Custom Blend (liquid) and Custom Blend (solid) store n_rate, p_rate, and k_rate instead; still send rate so a named product cannot omit it.",
+            title="FertilizerRate",
+        ),
+    ]
     n_rate: Annotated[NitrogenRate | None, Field(description="Nitrogen rate.", title="NitrogenRate")] = None
     p_rate: Annotated[PhosphorusRate | None, Field(description="Phosphorous rate.", title="PhosphorusRate")] = None
     k_rate: Annotated[PotassiumRate | None, Field(description="Potassium rate.", title="PotassiumRate")] = None
+    raw_type: Annotated[
+        str | None,
+        Field(
+            description="The client's original product name. Stored for reference. It does not select the fertilizer type or the rates.",
+            examples=["ITAFOS (11-52-0)"],
+            max_length=255,
+        ),
+    ] = None
 
 
 class FertilizerDataSource(StrEnum):
@@ -585,6 +615,14 @@ class FertilizerRequest(HabiTerreModel):
         ),
     ]
     inhibitor: Annotated[bool, Field(description="Indicates the presence of an inhibitor.", examples=[True])]
+    raw_type: Annotated[
+        str | None,
+        Field(
+            description="The client's original name for this application. Stored for reference. It does not select the method or the products.",
+            examples=["Side Band (At Seeding)"],
+            max_length=255,
+        ),
+    ] = None
 
 
 class FertilizerResponse(HabiTerreModel):
@@ -610,6 +648,14 @@ class FertilizerResponse(HabiTerreModel):
         ),
     ]
     inhibitor: Annotated[bool, Field(description="Indicates the presence of an inhibitor.", examples=[True])]
+    raw_type: Annotated[
+        str | None,
+        Field(
+            description="The client's original name for this application. Stored for reference. It does not select the method or the products.",
+            examples=["Side Band (At Seeding)"],
+            max_length=255,
+        ),
+    ] = None
     data_source: Annotated[
         FertilizerDataSource | None,
         Field(
@@ -673,6 +719,14 @@ class Manure(HabiTerreModel):
     n_rate: Annotated[ManureNitrogenRate | None, Field(description="Nitrogen rate.", title="ManureNitrogenRate")] = None
     p_rate: Annotated[
         ManurePhosphorusRate | None, Field(description="Phosphorous rate.", title="ManurePhosphorusRate")
+    ] = None
+    raw_type: Annotated[
+        str | None,
+        Field(
+            description="The client's original manure name. Stored for reference. It does not select the form, species, or rates.",
+            examples=["Hog manure"],
+            max_length=255,
+        ),
     ] = None
 
 

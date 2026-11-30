@@ -50,3 +50,57 @@ def test_fertilizer_rate_rejects_negative_value() -> None:
 
     with pytest.raises(ValidationError):
         FertilizerRate.model_validate({"unit": "lbs/ac", "value": -1})
+
+
+def test_raw_type_is_optional_and_kept_on_stored_records() -> None:
+    from habiterre_sdk.models import Fertilizer, FertilizerProduct, Manure, Tillage
+
+    product = FertilizerProduct.model_validate(
+        {
+            "type": "Custom Blend (solid)",
+            "rate": {"unit": "lbs/ac", "value": 40},
+            "n_rate": {"unit": "lbs/ac", "value": 4.4},
+            "p_rate": {"unit": "lbs/ac", "value": 20.8},
+            "k_rate": {"unit": "lbs/ac", "value": 0},
+            "raw_type": "ITAFOS (11-52-0)",
+        }
+    )
+    tillage = Tillage.model_validate(
+        {"date": "2026-05-01", "type": "Shallow tillage (1 - 4 in)", "raw_type": "Minimal Tillage"}
+    )
+    application = Fertilizer.model_validate(
+        {
+            "date": "2026-05-11",
+            "method": "Banded",
+            "inhibitor": False,
+            "types": [product],
+            "raw_type": "Side Band (At Seeding)",
+        }
+    )
+    manure = Manure.model_validate(
+        {
+            "date": "2026-04-01",
+            "form": "Dry",
+            "animal_species": "Hogs",
+            "rate": {"unit": "lbs/ac", "value": 1000},
+            "raw_type": "Hog manure",
+        }
+    )
+    assert product.raw_type == "ITAFOS (11-52-0)"
+    assert tillage.raw_type == "Minimal Tillage"
+    assert application.raw_type == "Side Band (At Seeding)"
+    assert manure.raw_type == "Hog manure"
+    assert "raw_type" not in Crop.model_fields
+
+
+def test_raw_type_rejects_a_name_longer_than_the_stored_column() -> None:
+    from habiterre_sdk.models import FertilizerProduct
+
+    with pytest.raises(ValidationError):
+        FertilizerProduct.model_validate(
+            {
+                "type": "Urea",
+                "rate": {"unit": "lbs/ac", "value": 100},
+                "raw_type": "x" * 256,
+            }
+        )
