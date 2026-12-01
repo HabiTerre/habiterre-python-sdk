@@ -20,10 +20,10 @@ A worked example of turning typical farm records into a HabiTerre order. All dat
 | `Field Name` | `user_fid`, and the boundary match | Lower-cased, spaces to `_` (`North Farm` → `north_farm`) |
 | boundary `geometry` | `geometry` | `to_field_wkt(..., source_crs="EPSG:32616")` |
 | `Crop` | `crop[].type` | `corn` → `Corn`, `Soy beans` → `Soybeans`, `Alfafa` → `Alfalfa` |
-| (none) | `crop[].termination_method` | Grain harvest for corn and soybeans, mowing for alfalfa (confirmed with grower) |
+| (none) | `crop[].termination_method` | Grain harvest for corn and soybeans, mowing for alfalfa (approved by a person) |
 | `Planted`, `Harvested` | `planting_date`, `termination_date` | `MM/DD/YYYY` → `YYYY-MM-DD` |
 | `Yield`, `Yield Unit` | `crop[].yield` | `bu/a` → `bu/ac`; left out when blank |
-| `Tillage` | `tillage[].type` | `No-till` → `No tillage`, `Chisel plow` → `Medium tillage (5 - 10 in)` (confirmed with grower) |
+| `Tillage` | `tillage[].type` | `No-till` → `No tillage`, `Chisel plow` → `Medium tillage (5 - 10 in)` (approved by a person) |
 | `Product`, `Rate`, `Rate Unit` | `fertilizer[].types[]` | `UAN 32` → `UAN-32` at 280 L/ha → 29.93 gal/ac; `Potash` at 120 kg/ha → 107.06 lbs/ac |
 | `Method` | `fertilizer[].method` | `broadcast` → `Broadcast` |
 

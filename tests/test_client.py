@@ -15,7 +15,7 @@ CREATED_RESPONSE = {
         "order_id": "00000000-0000-0000-0000-000000000002",
         "project_id": "00000000-0000-0000-0000-000000000001",
         "status": "ORDER_SUBMITTED",
-        "fields": [{"field_id": "00000000-0000-0000-0000-000000000003", "user_fid": "field-001"}],
+        "fields": [{"user_fid": "field-001"}],
     },
     "metadata": {"version": "v1.0.0"},
 }
@@ -48,7 +48,19 @@ def test_create_order_returns_submitted_order_without_dry_run(
     actual_order = _client(credentials).create_order(inventory_order)
     assert actual_order.order_id == CREATED_RESPONSE["data"]["order_id"]
     assert actual_order.fields[0].user_fid == "field-001"
+    assert "field_id" not in actual_order.fields[0].model_dump()
     assert "dry_run" not in mock_orders.calls.last.request.url.params
+
+
+@respx.mock
+def test_create_order_ignores_internal_field_id(credentials: Credentials, inventory_order: InventoryOrder) -> None:
+    response_with_internal_id = json.loads(json.dumps(CREATED_RESPONSE))
+    response_with_internal_id["data"]["fields"][0]["field_id"] = "00000000-0000-0000-0000-000000000003"
+    respx.post(f"{BASE_URL}/oauth2/token").respond(json=TOKEN_RESPONSE)
+    respx.post(f"{BASE_URL}/orders").respond(201, json=response_with_internal_id)
+    actual_order = _client(credentials).create_order(inventory_order)
+    assert actual_order.fields[0].user_fid == "field-001"
+    assert "field_id" not in actual_order.fields[0].model_dump()
 
 
 @respx.mock
@@ -150,3 +162,26 @@ def test_get_field_boundary_sends_project_header_and_coordinates(credentials: Cr
 
 def test_credentials_repr_hides_secret(credentials: Credentials) -> None:
     assert credentials.client_secret not in repr(credentials)
+
+
+def test_client_rejects_non_https_base_url(credentials: Credentials) -> None:
+    with pytest.raises(ValueError, match="https"):
+        Client(credentials, base_url="http://api.habiterre.com")
+
+
+def test_async_client_rejects_non_https_http_client(credentials: Credentials) -> None:
+    with pytest.raises(ValueError, match="https"):
+        AsyncClient(credentials, http_client=httpx.AsyncClient(base_url="http://localhost:8000"))
+
+
+def test_client_allows_http_when_explicitly_enabled(credentials: Credentials) -> None:
+    Client(credentials, base_url="http://localhost:8000", allow_insecure_http=True).close()
+
+
+@respx.mock
+def test_access_token_is_not_shown_in_repr(credentials: Credentials, inventory_order: InventoryOrder) -> None:
+    respx.post(f"{BASE_URL}/oauth2/token").respond(json=TOKEN_RESPONSE)
+    respx.post(f"{BASE_URL}/orders").respond(json=DRY_RUN_RESPONSE)
+    input_client = _client(credentials)
+    input_client.validate_order(inventory_order)
+    assert TOKEN_RESPONSE["access_token"] not in repr(input_client._token)  # pyright: ignore[reportPrivateUsage]
