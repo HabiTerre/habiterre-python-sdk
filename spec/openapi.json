@@ -578,6 +578,11 @@
         "description": "The custom ID that the client assigns to this field. Note that this ID is intended be used as record keeping purposes by the client (like a tag). HabiTerre will only enforce this ID is unique within the same order, and will still generate a separate UUID for each field.",
         "example": "123-456-789"
       },
+      "GrowerId": {
+        "type": "string",
+        "description": "The custom ID that the client assigns to the grower who farms this field. Like `user_fid`, it is for the client's record keeping, so fields and their results can be grouped by grower. HabiTerre does not validate it.",
+        "example": "grower-001"
+      },
       "OrderBase": {
         "type": "object",
         "required": [
@@ -613,6 +618,9 @@
                 "user_fid": {
                   "format": "string",
                   "$ref": "#/components/schemas/UserFid"
+                },
+                "grower_id": {
+                  "$ref": "#/components/schemas/GrowerId"
                 }
               }
             }
@@ -1750,6 +1758,9 @@
                 "user_fid": {
                   "format": "string",
                   "$ref": "#/components/schemas/UserFid"
+                },
+                "grower_id": {
+                  "$ref": "#/components/schemas/GrowerId"
                 }
               }
             }
@@ -1792,6 +1803,9 @@
                 "user_fid": {
                   "format": "string",
                   "$ref": "#/components/schemas/UserFid"
+                },
+                "grower_id": {
+                  "$ref": "#/components/schemas/GrowerId"
                 }
               }
             }

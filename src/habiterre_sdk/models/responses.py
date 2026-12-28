@@ -11,6 +11,7 @@ class SubmittedField(_ResponseModel):
     """One field on a submitted order. Match it by the user_fid you sent."""
 
     user_fid: str | None = None
+    grower_id: str | None = None
     year_of_practice_change: int | None = None
 
 
