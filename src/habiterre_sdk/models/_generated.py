@@ -22,6 +22,16 @@ class Geometry(RootModel[str]):
     ]
 
 
+class GrowerId(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="The custom ID that the client assigns to the grower who farms this field. Like `user_fid`, it is for the client's record keeping, so fields and their results can be grouped by grower. HabiTerre does not validate it.",
+            examples=["grower-001"],
+        ),
+    ]
+
+
 class FieldModel(HabiTerreModel):
     geometry: Annotated[
         str | None,
@@ -37,6 +47,13 @@ class FieldModel(HabiTerreModel):
         Field(
             description="The custom ID that the client assigns to this field. Note that this ID is intended be used as record keeping purposes by the client (like a tag). HabiTerre will only enforce this ID is unique within the same order, and will still generate a separate UUID for each field.",
             examples=["123-456-789"],
+        ),
+    ] = None
+    grower_id: Annotated[
+        str | None,
+        Field(
+            description="The custom ID that the client assigns to the grower who farms this field. Like `user_fid`, it is for the client's record keeping, so fields and their results can be grouped by grower. HabiTerre does not validate it.",
+            examples=["grower-001"],
         ),
     ] = None
 
@@ -790,6 +807,13 @@ class InterventionFieldRequest(HabiTerreModel):
             examples=["123-456-789"],
         ),
     ] = None
+    grower_id: Annotated[
+        str | None,
+        Field(
+            description="The custom ID that the client assigns to the grower who farms this field. Like `user_fid`, it is for the client's record keeping, so fields and their results can be grouped by grower. HabiTerre does not validate it.",
+            examples=["grower-001"],
+        ),
+    ] = None
     year_of_practice_change: Annotated[
         int, Field(description="The year of adopting the new practice.", examples=[2020])
     ]
@@ -825,6 +849,13 @@ class InterventionFieldResponse(HabiTerreModel):
         Field(
             description="The custom ID that the client assigns to this field. Note that this ID is intended be used as record keeping purposes by the client (like a tag). HabiTerre will only enforce this ID is unique within the same order, and will still generate a separate UUID for each field.",
             examples=["123-456-789"],
+        ),
+    ] = None
+    grower_id: Annotated[
+        str | None,
+        Field(
+            description="The custom ID that the client assigns to the grower who farms this field. Like `user_fid`, it is for the client's record keeping, so fields and their results can be grouped by grower. HabiTerre does not validate it.",
+            examples=["grower-001"],
         ),
     ] = None
     year_of_practice_change: Annotated[
@@ -892,6 +923,13 @@ class InventoryFieldRequest(HabiTerreModel):
             examples=["123-456-789"],
         ),
     ] = None
+    grower_id: Annotated[
+        str | None,
+        Field(
+            description="The custom ID that the client assigns to the grower who farms this field. Like `user_fid`, it is for the client's record keeping, so fields and their results can be grouped by grower. HabiTerre does not validate it.",
+            examples=["grower-001"],
+        ),
+    ] = None
     year_of_practice_change: Annotated[
         int | None, Field(description="The year of adopting the new practice.", examples=[None])
     ] = None
@@ -927,6 +965,13 @@ class InventoryFieldResponse(HabiTerreModel):
         Field(
             description="The custom ID that the client assigns to this field. Note that this ID is intended be used as record keeping purposes by the client (like a tag). HabiTerre will only enforce this ID is unique within the same order, and will still generate a separate UUID for each field.",
             examples=["123-456-789"],
+        ),
+    ] = None
+    grower_id: Annotated[
+        str | None,
+        Field(
+            description="The custom ID that the client assigns to the grower who farms this field. Like `user_fid`, it is for the client's record keeping, so fields and their results can be grouped by grower. HabiTerre does not validate it.",
+            examples=["grower-001"],
         ),
     ] = None
     year_of_practice_change: Annotated[

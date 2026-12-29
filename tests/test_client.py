@@ -53,6 +53,20 @@ def test_create_order_returns_submitted_order_without_dry_run(
 
 
 @respx.mock
+def test_create_order_sends_and_returns_grower_id(credentials: Credentials, inventory_order: InventoryOrder) -> None:
+    order_body = inventory_order.model_dump(mode="json")
+    order_body["fields"][0]["grower_id"] = "grower-001"
+    order_with_grower = InventoryOrder.model_validate(order_body)
+    response_with_grower = json.loads(json.dumps(CREATED_RESPONSE))
+    response_with_grower["data"]["fields"][0]["grower_id"] = "grower-001"
+    respx.post(f"{BASE_URL}/oauth2/token").respond(json=TOKEN_RESPONSE)
+    mock_orders = respx.post(f"{BASE_URL}/orders").respond(201, json=response_with_grower)
+    actual_order = _client(credentials).create_order(order_with_grower)
+    assert json.loads(mock_orders.calls.last.request.content)["fields"][0]["grower_id"] == "grower-001"
+    assert actual_order.fields[0].grower_id == "grower-001"
+
+
+@respx.mock
 def test_create_order_ignores_internal_field_id(credentials: Credentials, inventory_order: InventoryOrder) -> None:
     response_with_internal_id = json.loads(json.dumps(CREATED_RESPONSE))
     response_with_internal_id["data"]["fields"][0]["field_id"] = "00000000-0000-0000-0000-000000000003"
